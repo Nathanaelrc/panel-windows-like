@@ -1,0 +1,11 @@
+{
+  "uuid": "zorin-style-panel@tuusuario.local",
+  "name": "Zorin Style Panel",
+  "description": "Panel inferior unificado inspirado en Zorin OS.",
+  "gettext-domain": "zorin-style-panel",
+  "version": 16,
+  "version-name": "0.6.0",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "session-modes": ["user", "zorin"],
+  "settings-schema": "org.gnome.shell.extensions.zorin-style-panel"
+}

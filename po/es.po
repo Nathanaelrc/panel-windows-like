@@ -1,0 +1,655 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: zorin-style-panel 0.3.1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-18 19:30-0300\n"
+"PO-Revision-Date: 2026-12-18 02:20-0300\n"
+"Last-Translator: Zorin Style Panel\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: applicationsMenu.js:19
+msgid "Favorites"
+msgstr "Aplicaciones favoritas"
+
+#: applicationsMenu.js:20
+msgid "Frequent"
+msgstr "Frecuentes"
+
+#: applicationsMenu.js:21
+msgid "All applications"
+msgstr "Todas las aplicaciones"
+
+#: applicationsMenu.js:22
+msgid "Accessories"
+msgstr "Accesorios"
+
+#: applicationsMenu.js:23
+msgid "Graphics"
+msgstr "Gráficos"
+
+#: applicationsMenu.js:24
+msgid "Internet"
+msgstr "Internet"
+
+#: applicationsMenu.js:25
+msgid "Games"
+msgstr "Juegos"
+
+#: applicationsMenu.js:26
+msgid "Office"
+msgstr "Oficina"
+
+#: applicationsMenu.js:27
+msgid "Programming"
+msgstr "Programación"
+
+#: applicationsMenu.js:28
+msgid "Sound & video"
+msgstr "Sonido y vídeo"
+
+#: applicationsMenu.js:29
+msgid "System"
+msgstr "Sistema"
+
+#: applicationsMenu.js:338
+msgid "Home"
+msgstr "Carpeta personal"
+
+#: applicationsMenu.js:339
+msgid "Desktop"
+msgstr "Escritorio"
+
+#: applicationsMenu.js:341
+msgid "Documents"
+msgstr "Documentos"
+
+#: applicationsMenu.js:343
+msgid "Downloads"
+msgstr "Descargas"
+
+#: applicationsMenu.js:345
+msgid "Music"
+msgstr "Música"
+
+#: applicationsMenu.js:347
+msgid "Pictures"
+msgstr "Imágenes"
+
+#: applicationsMenu.js:349
+msgid "Videos"
+msgstr "Vídeos"
+
+#: applicationsMenu.js:359
+msgid "Software"
+msgstr "Software"
+
+#: applicationsMenu.js:362
+msgid "Settings"
+msgstr "Configuración"
+
+#: applicationsMenu.js:365
+msgid "Power"
+msgstr "Energía"
+
+#: applicationsMenu.js:542
+msgid "Search apps, files and settings"
+msgstr "Buscar aplicaciones, archivos y ajustes"
+
+#: applicationsMenu.js:628 applicationsMenu.js:629
+msgid "Enter to copy"
+msgstr "Intro para copiar"
+
+#: applicationsMenu.js:630
+msgid "Enter to run"
+msgstr "Intro para ejecutar"
+
+#: applicationsMenu.js:631
+#, javascript-format
+msgid "Search the web for \"%s\""
+msgstr "Buscar en la web «%s»"
+
+#: applicationsMenu.js:631
+msgid "Enter to open"
+msgstr "Intro para abrir"
+
+#: applicationsMenu.js:692
+msgid "No matching applications"
+msgstr "No hay aplicaciones coincidentes"
+
+#: applicationsMenu.js:693
+msgid "No applications"
+msgstr "No hay aplicaciones"
+
+#: applicationsMenu.js:880
+msgid "Suspend"
+msgstr "Suspender"
+
+#: applicationsMenu.js:882
+msgid "Restart…"
+msgstr "Reiniciar…"
+
+#: applicationsMenu.js:884
+msgid "Power Off…"
+msgstr "Apagar…"
+
+#: applicationsMenu.js:886
+msgid "Log Out…"
+msgstr "Cerrar sesión…"
+
+#: panelExtras.js:18
+#, fuzzy
+msgid "Show desktop"
+msgstr "Escritorio"
+
+#: panelExtras.js:67
+msgid "Workspaces"
+msgstr "Áreas de trabajo"
+
+#: panel.js:49
+msgid "Show Applications"
+msgstr "Mostrar aplicaciones"
+
+#: prefs.js:15
+msgid "Panel"
+msgstr "Panel"
+
+#: prefs.js:19
+msgid "Colors and icons"
+msgstr "Colores e iconos"
+
+#: prefs.js:20
+msgid ""
+"System mode follows GNOME. Papirus and other icon themes work automatically "
+"through system icon names."
+msgstr ""
+"El modo del sistema sigue a GNOME. Papirus y otros temas de iconos funcionan "
+"automáticamente mediante nombres de iconos del sistema."
+
+#: prefs.js:22
+msgid "Taskbar"
+msgstr "Barra de tareas"
+
+#: prefs.js:24
+msgid "Applications menu"
+msgstr "Menú de aplicaciones"
+
+#: prefs.js:25
+msgid "Every dimension uses logical pixels and respects display scaling."
+msgstr ""
+"Todas las dimensiones usan píxeles lógicos y respetan el escalado de "
+"pantalla."
+
+#: prefs.js:27
+msgid "Behavior"
+msgstr "Comportamiento"
+
+#: prefs.js:28
+msgid "Profiles and advanced features"
+msgstr "Perfiles y funciones avanzadas"
+
+#: prefs.js:30
+msgid "Favorite applications"
+msgstr "Aplicaciones favoritas"
+
+#: prefs.js:31
+msgid "These favorites are shared with the GNOME Dash."
+msgstr "Estos favoritos se comparten con el tablero de GNOME."
+
+#: prefs.js:35
+msgid "Appearance"
+msgstr "Apariencia"
+
+#: prefs.js:37
+msgid "Follow system"
+msgstr "Seguir al sistema"
+
+#: prefs.js:37
+msgid "Light"
+msgstr "Claro"
+
+#: prefs.js:37
+msgid "Dark"
+msgstr "Oscuro"
+
+#: prefs.js:37
+msgid "Custom colors"
+msgstr "Colores personalizados"
+
+#: prefs.js:39
+msgid "Background color"
+msgstr "Color de fondo"
+
+#: prefs.js:40
+msgid ""
+"Used in custom mode. Accepts hex, rgb(), rgba(), hsl(), or CSS color names."
+msgstr ""
+"Se usa en el modo personalizado. Acepta hexadecimal, rgb(), rgba(), hsl() o "
+"nombres de color CSS."
+
+#: prefs.js:42
+msgid "Text and icon color"
+msgstr "Color del texto y los iconos"
+
+#: prefs.js:43
+msgid "Used for the panel and applications menu in custom mode."
+msgstr "Se usa en el panel y el menú de aplicaciones en modo personalizado."
+
+#: prefs.js:45
+msgid "Border color"
+msgstr "Color del borde"
+
+#: prefs.js:46
+msgid "Used in custom mode."
+msgstr "Se usa en el modo personalizado."
+
+#: prefs.js:48
+msgid "Accent color"
+msgstr "Color de acento"
+
+#: prefs.js:49
+msgid "Used for active application indicators in custom mode."
+msgstr ""
+"Se usa en los indicadores de aplicaciones activas en modo personalizado."
+
+#: prefs.js:51
+msgid "Applications menu icon"
+msgstr "Icono del menú de aplicaciones"
+
+#: prefs.js:52
+msgid ""
+"System theme icon name, for example: view-app-grid-symbolic or start-here"
+msgstr ""
+"Nombre del icono del tema del sistema, por ejemplo: view-app-grid-symbolic o "
+"start-here"
+
+#: prefs.js:55
+msgid "Icon type"
+msgstr "Tipo de icono"
+
+#: prefs.js:57
+msgid "Full-color icon"
+msgstr "Icono a color"
+
+#: prefs.js:57
+msgid "Symbolic icon"
+msgstr "Icono simbólico"
+
+#: prefs.js:62
+msgid "System icon theme"
+msgstr "Tema de iconos del sistema"
+
+#: prefs.js:63
+msgid "Changes which application icons GNOME Shell resolves for this menu."
+msgstr ""
+"Cambia los iconos de aplicaciones que GNOME Shell resuelve para este menú."
+"Cambia los iconos de aplicaciones que GNOME Shell resuelve para este menú."
+
+#: prefs.js:66
+#, fuzzy
+msgid "Use GNOME accent color"
+msgstr "Color de acento"
+
+#: prefs.js:67
+msgid "Available on GNOME 47 and newer; safely falls back on older versions."
+msgstr ""
+"Disponible en GNOME 47 o posterior; usa un valor alternativo seguro en "
+"versiones anteriores."
+
+#: prefs.js:70
+msgid "Panel height"
+msgstr "Altura del panel"
+
+#: prefs.js:72
+msgid "Application icon size"
+msgstr "Tamaño de los iconos de aplicaciones"
+
+#: prefs.js:74
+msgid "Menu launcher icon size"
+msgstr "Tamaño del icono del menú"
+
+#: prefs.js:76
+msgid "Panel side padding"
+msgstr "Relleno lateral del panel"
+
+#: prefs.js:78
+msgid "Section spacing"
+msgstr "Espaciado entre secciones"
+
+#: prefs.js:80
+msgid "Application spacing"
+msgstr "Espaciado entre aplicaciones"
+
+#: prefs.js:82
+msgid "Application padding"
+msgstr "Relleno de aplicaciones"
+
+#: prefs.js:84
+msgid "Status icon spacing"
+msgstr "Espaciado de iconos de estado"
+
+#: prefs.js:86
+msgid "Center taskbar"
+msgstr "Centrar barra de tareas"
+
+#: prefs.js:87
+msgid "Center application icons in the available panel space."
+msgstr "Centra los iconos de aplicaciones en el espacio disponible."
+
+#: prefs.js:89
+msgid "Floating panel"
+msgstr "Panel flotante"
+
+#: prefs.js:90
+msgid "Detach the panel from the monitor edges."
+msgstr "Separa el panel de los bordes del monitor."
+
+#: prefs.js:92
+#, fuzzy
+msgid "Floating margin"
+msgstr "Margen izquierdo"
+
+#: prefs.js:94
+#, fuzzy
+msgid "Panel corner radius"
+msgstr "Radio de las esquinas"
+
+#: prefs.js:96
+msgid "Smart auto-hide"
+msgstr "Ocultado inteligente"
+
+#: prefs.js:97
+msgid "Hide only when a window overlaps the panel."
+msgstr "Oculta solo cuando una ventana se superpone al panel."
+
+#: prefs.js:99
+msgid "Dynamic transparency"
+msgstr "Transparencia dinámica"
+
+#: prefs.js:100
+msgid "Use more transparency when no window is maximized."
+msgstr "Usa más transparencia cuando no hay una ventana maximizada."
+
+#: prefs.js:103
+msgid "Menu width"
+msgstr "Ancho del menú"
+
+#: prefs.js:105
+msgid "Menu height"
+msgstr "Altura del menú"
+
+#: prefs.js:107
+msgid "Corner radius"
+msgstr "Radio de las esquinas"
+
+#: prefs.js:109
+msgid "Sidebar width"
+msgstr "Ancho de la barra lateral"
+
+#: prefs.js:111
+msgid "Category width"
+msgstr "Ancho de categorías"
+
+#: prefs.js:113
+msgid "Column spacing"
+msgstr "Espaciado entre columnas"
+
+#: prefs.js:115
+msgid "Left margin"
+msgstr "Margen izquierdo"
+
+#: prefs.js:117
+msgid "Gap above panel"
+msgstr "Separación sobre el panel"
+
+#: prefs.js:119
+msgid "Application row height"
+msgstr "Altura de filas de aplicaciones"
+
+#: prefs.js:121
+msgid "Row side padding"
+msgstr "Relleno lateral de filas"
+
+#: prefs.js:123
+msgid "Icon to text spacing"
+msgstr "Espaciado entre icono y texto"
+
+#: prefs.js:125
+msgid "Menu icon size"
+msgstr "Tamaño de iconos del menú"
+
+#: prefs.js:127
+msgid "Application icon type"
+msgstr "Tipo de iconos de aplicaciones"
+
+#: prefs.js:129
+msgid "System theme icons"
+msgstr "Iconos del tema del sistema"
+
+#: prefs.js:129
+msgid "Symbolic with color fallback"
+msgstr "Simbólicos con color alternativo"
+
+#: prefs.js:131
+msgid "Search field height"
+msgstr "Altura del campo de búsqueda"
+
+#: prefs.js:133
+#, fuzzy
+msgid "Show frequent applications"
+msgstr "Mostrar aplicaciones en ejecución"
+
+#: prefs.js:134
+msgid "Add a category populated by GNOME application usage."
+msgstr "Añade una categoría basada en el uso de aplicaciones de GNOME."
+
+#: prefs.js:136
+msgid "Quick answers and commands"
+msgstr "Respuestas rápidas y comandos"
+
+#: prefs.js:137
+msgid "Support = calculations, conversions, > commands, and ! web searches."
+msgstr "Admite = cálculos, conversiones, > comandos y ! búsquedas web."
+
+#: prefs.js:140
+msgid "Show running applications"
+msgstr "Mostrar aplicaciones en ejecución"
+
+#: prefs.js:141
+msgid "Include non-pinned running applications."
+msgstr "Incluir aplicaciones en ejecución que no estén ancladas."
+
+#: prefs.js:143
+msgid "Show window previews"
+msgstr "Mostrar vistas previas de ventanas"
+
+#: prefs.js:144
+msgid "Display live thumbnails when hovering an application."
+msgstr "Mostrar miniaturas en vivo al situar el cursor sobre una aplicación."
+
+#: prefs.js:146
+#, fuzzy
+msgid "Group application windows"
+msgstr "No hay aplicaciones"
+
+#: prefs.js:147
+msgid "Combine each application into one taskbar icon."
+msgstr "Combina cada aplicación en un solo icono de la barra."
+
+#: prefs.js:149
+#, fuzzy
+msgid "Show window titles"
+msgstr "Mostrar vistas previas de ventanas"
+
+#: prefs.js:150
+msgid "Show titles when application windows are not grouped."
+msgstr "Muestra los títulos cuando las ventanas no están agrupadas."
+
+#: prefs.js:152
+msgid "Current monitor only"
+msgstr "Solo monitor actual"
+
+#: prefs.js:153
+msgid "Show only windows located on the panel monitor."
+msgstr "Muestra solo ventanas situadas en el monitor del panel."
+
+#: prefs.js:155
+msgid "Taskbars on secondary monitors"
+msgstr "Barras en monitores secundarios"
+
+#: prefs.js:156
+msgid "Add a task-only panel on every non-primary monitor."
+msgstr "Añade un panel solo de tareas en cada monitor no principal."
+
+#: prefs.js:158
+msgid "Notification badges and progress"
+msgstr "Insignias y progreso"
+
+#: prefs.js:159
+msgid "Use Launcher API entries and GNOME notification counts."
+msgstr "Usa entradas de Launcher API y recuentos de notificaciones de GNOME."
+
+#: prefs.js:161
+msgid "Cycle windows with the scroll wheel"
+msgstr "Cambiar ventanas con la rueda"
+
+#: prefs.js:162
+msgid "Scroll over an application icon to select its next window."
+msgstr "Desplázate sobre un icono para seleccionar su siguiente ventana."
+
+#: prefs.js:164
+msgid "Show desktop button"
+msgstr "Botón Mostrar escritorio"
+
+#: prefs.js:165
+msgid "Restore the same windows when pressed again."
+msgstr "Restaura las mismas ventanas al pulsarlo de nuevo."
+
+#: prefs.js:167
+msgid "Workspace indicator"
+msgstr "Indicador de área de trabajo"
+
+#: prefs.js:168
+msgid "Click for Overview; scroll to change workspace."
+msgstr "Clic para Vista general; desplázate para cambiar de área."
+
+#: prefs.js:170
+#, fuzzy
+msgid "Applications menu shortcut"
+msgstr "Icono del menú de aplicaciones"
+
+#: prefs.js:171
+msgid "Example: <Super>Space or <Super><Alt>A. Clear it to disable."
+msgstr "Ejemplo: <Super>Space o <Super><Alt>A. Bórralo para desactivarlo."
+
+#: prefs.js:174
+msgid "Show battery percentage"
+msgstr "Mostrar porcentaje de batería"
+
+#: prefs.js:175
+msgid "Display the charge percentage beside the battery icon."
+msgstr "Mostrar el porcentaje de carga junto al icono de batería."
+
+#: prefs.js:190
+msgid "Style preset"
+msgstr "Estilo predefinido"
+
+#: prefs.js:191
+msgid "Apply a coordinated starting point; every value remains editable."
+msgstr ""
+"Aplica un punto de partida coordinado; cada valor sigue siendo editable."
+
+#: prefs.js:194
+msgid "Choose"
+msgstr "Elegir"
+
+#: prefs.js:255 prefs.js:274
+#, fuzzy
+msgid "Export settings"
+msgstr "Configuración"
+
+#: prefs.js:259 prefs.js:302
+#, fuzzy
+msgid "Import settings"
+msgstr "Configuración"
+
+#: prefs.js:263
+#, fuzzy
+msgid "Settings profile"
+msgstr "Configuración"
+
+#: prefs.js:264
+msgid "Export all extension options as a portable JSON file."
+msgstr "Exporta todas las opciones a un archivo JSON portable."
+
+#: prefs.js:420
+msgid "Distribution icons"
+msgstr "Iconos de distribución"
+
+#: prefs.js:421
+msgid "Choose a ready-made icon from the system theme."
+msgstr "Elige un icono preparado del tema del sistema."
+
+#: prefs.js:425
+msgid "Zorin OS"
+msgstr "Zorin OS"
+
+#: prefs.js:426
+msgid "Zorin symbolic"
+msgstr "Zorin simbólico"
+
+#: prefs.js:427
+msgid "Debian"
+msgstr "Debian"
+
+#: prefs.js:428
+msgid "Ubuntu"
+msgstr "Ubuntu"
+
+#: prefs.js:526
+msgid "Pin selected application"
+msgstr "Anclar la aplicación seleccionada"
+
+#: prefs.js:530
+msgid "Add application"
+msgstr "Añadir aplicación"
+
+#: prefs.js:531
+msgid "The selected system application icon will be used."
+msgstr "Se usará el icono de la aplicación seleccionada."
+
+#: prefs.js:556
+#, fuzzy
+msgid "Move application up"
+msgstr "No hay aplicaciones"
+
+#: prefs.js:561
+#, fuzzy
+msgid "Move application down"
+msgstr "No hay aplicaciones"
+
+#: prefs.js:579
+msgid "Unpin application"
+msgstr "Desanclar aplicación"
+
+#: taskbar.js:589
+msgid "Close all windows"
+msgstr "Cerrar todas las ventanas"
+
+#: taskbar.js:596
+msgid "Move to"
+msgstr "Mover a"
+
+#: taskbar.js:603
+#, javascript-format
+msgid "Monitor %d"
+msgstr "Monitor %d"
+
+#: taskbar.js:612
+#, javascript-format
+msgid "Workspace %d"
+msgstr "Área de trabajo %d"

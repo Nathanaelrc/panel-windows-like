@@ -1,0 +1,719 @@
+.zorin-style-panel {
+    background-color: rgba(22, 27, 35, 0.97);
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 4px 12px;
+    spacing: 6px;
+    color: #f7f8fa;
+}
+
+.zorin-show-apps,
+.zorin-task-button {
+    min-width: 38px;
+    min-height: 38px;
+    border-radius: 10px;
+    padding: 1px 4px;
+    background-color: transparent;
+    border: 1px solid transparent;
+    transition-duration: 120ms;
+}
+
+.zorin-show-apps:hover,
+.zorin-task-button:hover {
+    background-color: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.zorin-theme-light .zorin-show-apps:hover,
+.zorin-theme-light .zorin-task-button:hover {
+    background-color: rgba(22, 27, 35, 0.07);
+    border-color: rgba(22, 27, 35, 0.1);
+}
+
+.zorin-theme-light .zorin-show-apps:active,
+.zorin-theme-light .zorin-task-button:active,
+.zorin-theme-light .zorin-task-button:checked {
+    background-color: rgba(22, 27, 35, 0.11);
+}
+
+.zorin-show-apps:active,
+.zorin-task-button:active {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.zorin-task-button:checked {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.zorin-show-apps StIcon {
+    icon-size: 26px;
+}
+
+.zorin-task-container {
+    spacing: 6px;
+    padding: 0 2px;
+}
+
+.zorin-panel-separator {
+    width: 1px;
+    height: 24px;
+    background-color: rgba(255, 255, 255, 0.14);
+    margin: 0 3px;
+}
+
+.zorin-task-indicators {
+    spacing: 3px;
+}
+
+.zorin-task-indicator {
+    width: 4px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.48);
+}
+
+.zorin-task-indicator.active {
+    width: 12px;
+    background-color: #62a8ff;
+}
+
+.zorin-status-container {
+    spacing: 8px;
+    font-size: 12px;
+    color: inherit;
+}
+
+.zorin-status-container #panelCenter,
+.zorin-status-container #panelRight {
+    spacing: 6px;
+}
+
+.zorin-clock-container {
+    padding-left: 7px;
+}
+
+.zorin-clock-container .panel-button {
+    min-height: 38px;
+    border-radius: 9px;
+    padding: 0 10px;
+    color: inherit;
+    transition-duration: 100ms;
+}
+
+.zorin-status-container #panelCenter .panel-button,
+.zorin-status-container #panelRight .panel-button {
+    min-height: 38px;
+    color: inherit;
+    text-shadow: none;
+    transition-duration: 100ms;
+}
+
+.zorin-status-container StIcon {
+    icon-size: 18px;
+}
+
+.zorin-status-container .panel-status-indicators-box {
+    spacing: 7px;
+}
+
+.zorin-status-container .system-status-icon {
+    margin-left: 2px;
+    margin-right: 2px;
+}
+
+.zorin-status-container .panel-button {
+    min-width: 30px;
+    border-radius: 9px;
+    padding: 0 11px;
+    margin-left: 2px;
+    margin-right: 2px;
+}
+
+.zorin-bottom-popup {
+    transition-duration: 0ms;
+}
+
+.zorin-popup-light .sysmon-popup-title,
+.zorin-popup-light .sysmon-metric-title,
+.zorin-popup-light .tone-mono,
+.zorin-popup-light .color-monochrome {
+    color: #252a31;
+}
+
+.zorin-popup-light .sysmon-header-icon,
+.zorin-popup-light .sysmon-metric-detail,
+.zorin-popup-light .sysmon-net-label,
+.zorin-popup-light .sysmon-net-unit {
+    color: rgba(37, 42, 49, 0.68);
+}
+
+.zorin-popup-light .sysmon-metric-card,
+.zorin-popup-light .sysmon-net-card {
+    background-color: rgba(37, 42, 49, 0.06);
+    border-color: rgba(37, 42, 49, 0.1);
+}
+
+.zorin-popup-light .sysmon-header-btn:hover {
+    background-color: rgba(37, 42, 49, 0.09);
+}
+
+.zorin-popup-light .tone-cpu,
+.zorin-popup-light .tone-up,
+.zorin-popup-light .color-down,
+.zorin-popup-light .color-temp-cool {
+    color: #16856f;
+}
+
+.zorin-popup-light .tone-ram,
+.zorin-popup-light .tone-gpu {
+    color: #7853b8;
+}
+
+.zorin-popup-light .tone-swap,
+.zorin-popup-light .color-warning,
+.zorin-popup-light .color-temp-warm,
+.zorin-popup-light .color-up {
+    color: #a56700;
+}
+
+.zorin-popup-light .tone-down {
+    color: #2563a8;
+}
+
+.zorin-popup-light .color-critical,
+.zorin-popup-light .color-temp-hot {
+    color: #bd2f2f;
+}
+
+.zorin-popup-dark .sysmon-popup-title,
+.zorin-popup-dark .sysmon-metric-title,
+.zorin-popup-dark .tone-mono,
+.zorin-popup-dark .color-monochrome {
+    color: #f7f8fa;
+}
+
+.zorin-popup-dark .sysmon-header-icon,
+.zorin-popup-dark .sysmon-metric-detail,
+.zorin-popup-dark .sysmon-net-label,
+.zorin-popup-dark .sysmon-net-unit {
+    color: rgba(247, 248, 250, 0.75);
+}
+
+.zorin-popup-dark .sysmon-metric-card,
+.zorin-popup-dark .sysmon-net-card {
+    background-color: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.zorin-status-container .panel-button:hover,
+.zorin-status-container .panel-button:focus,
+.zorin-clock-container .panel-button:hover,
+.zorin-clock-container .panel-button:focus {
+    background-color: rgba(98, 168, 255, 0.15);
+    box-shadow: inset 0 0 0 1px rgba(98, 168, 255, 0.18);
+}
+
+.zorin-status-container .panel-button:active,
+.zorin-clock-container .panel-button:active,
+.zorin-status-container .panel-button:checked,
+.zorin-clock-container .panel-button:checked {
+    background-color: rgba(98, 168, 255, 0.24);
+}
+
+.zorin-theme-light .zorin-status-container .panel-button:hover,
+.zorin-theme-light .zorin-clock-container .panel-button:hover {
+    background-color: rgba(57, 127, 196, 0.13);
+    box-shadow: inset 0 0 0 1px rgba(57, 127, 196, 0.16);
+}
+
+.zorin-window-preview-list {
+    background-color: rgba(24, 27, 33, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 14px;
+    padding: 8px;
+    spacing: 8px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+}
+
+.zorin-window-preview-card {
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 6px;
+    spacing: 6px;
+}
+
+.zorin-window-preview-card:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-color: rgba(98, 168, 255, 0.7);
+}
+
+.zorin-window-preview-viewport {
+    border-radius: 7px;
+    background-color: #111318;
+}
+
+.zorin-window-preview-title {
+    max-width: 224px;
+    padding: 2px 3px;
+    font-size: 0.9em;
+    color: #f4f6f9;
+}
+
+#zorin-app-menu-overlay {
+    background-color: rgba(0, 0, 0, 0.015);
+}
+
+.zorin-app-menu {
+    background-color: rgba(250, 251, 253, 0.985);
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    border-radius: 16px;
+    color: #252a31;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.38);
+    transition-duration: 0ms;
+}
+
+.zorin-app-menu * {
+    transition-duration: 0ms;
+}
+
+.zorin-app-menu-header {
+    min-height: 58px;
+    padding: 10px 14px 8px;
+    spacing: 12px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.zorin-app-menu-user-card {
+    min-height: 42px;
+    border-radius: 11px;
+    padding: 0 10px;
+    background-color: rgba(0, 0, 0, 0.045);
+}
+
+.zorin-app-menu-user-card StBoxLayout {
+    spacing: 10px;
+}
+
+.zorin-app-menu-header .zorin-app-menu-search-box {
+    margin: 0;
+}
+
+.zorin-theme-dark .zorin-app-menu-header {
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.zorin-theme-dark .zorin-app-menu-user-card {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.zorin-app-menu.zorin-theme-dark {
+    background-color: rgba(30, 34, 42, 0.985);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #f7f8fa;
+}
+
+.zorin-app-menu-body {
+    min-height: 0;
+    padding: 14px 14px 10px;
+}
+
+.zorin-sidebar-scroll,
+.zorin-category-scroll,
+.zorin-app-list-scroll {
+    min-height: 0;
+}
+
+.zorin-app-menu-sidebar {
+    padding: 0 8px 0 0;
+    spacing: 3px;
+}
+
+.zorin-app-menu-categories {
+    border-left: 1px solid rgba(0, 0, 0, 0.09);
+    border-right: 1px solid rgba(0, 0, 0, 0.09);
+    padding: 0 8px;
+    spacing: 3px;
+}
+
+.zorin-app-menu-user,
+.zorin-app-menu-sidebar-item {
+    min-height: 40px;
+    border-radius: 10px;
+    padding: 0 12px;
+    spacing: 12px;
+    color: #252a31;
+}
+
+.zorin-app-menu-icon-bin {
+    min-width: 34px;
+    min-height: 34px;
+}
+
+.zorin-app-menu-icon-bin StIcon {
+    margin-left: 1px;
+    margin-right: 1px;
+}
+
+.zorin-app-menu-user {
+    min-height: 52px;
+    background-color: rgba(0, 0, 0, 0.045);
+    font-weight: 600;
+}
+
+.zorin-theme-dark .zorin-app-menu-sidebar-item,
+.zorin-theme-dark .zorin-app-menu-user,
+.zorin-theme-dark .zorin-app-menu-item {
+    color: #f7f8fa;
+}
+
+.zorin-theme-dark .zorin-app-menu-user {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.zorin-app-menu-sidebar-item:hover,
+.zorin-app-menu-sidebar-item:checked {
+    background-color: #e4edf8;
+    box-shadow: inset 3px 0 0 #397fc4;
+}
+
+.zorin-theme-dark .zorin-app-menu-sidebar-item:hover,
+.zorin-theme-dark .zorin-app-menu-sidebar-item:checked,
+.zorin-theme-dark .zorin-app-menu-item:hover,
+.zorin-theme-dark .zorin-app-menu-item:focus {
+    background-color: rgba(98, 168, 255, 0.18);
+    box-shadow: inset 3px 0 0 #62a8ff;
+}
+
+.zorin-menu-divider {
+    height: 1px;
+    margin: 6px 2px;
+    background-color: rgba(0, 0, 0, 0.09);
+}
+
+.zorin-theme-dark .zorin-menu-divider {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.zorin-app-list-scroll {
+    padding: 0 2px;
+}
+
+.zorin-app-list {
+    padding: 0 4px 8px;
+    spacing: 3px;
+}
+
+.zorin-app-menu-item {
+    min-height: 50px;
+    max-height: 50px;
+    border-radius: 10px;
+    padding: 0 14px;
+    spacing: 12px;
+    color: #252a31;
+}
+
+.zorin-app-menu-item:hover,
+.zorin-app-menu-item:focus {
+    background-color: #eaf1f9;
+}
+
+.zorin-app-menu-item-title {
+    color: inherit;
+    font-weight: 500;
+}
+
+.zorin-app-menu-item-description {
+    color: rgba(37, 42, 49, 0.58);
+    font-size: 0.82em;
+}
+
+.zorin-theme-dark .zorin-app-menu-item-description {
+    color: rgba(247, 248, 250, 0.58);
+}
+
+.zorin-app-list-empty {
+    color: rgba(37, 42, 49, 0.58);
+}
+
+.zorin-theme-dark .zorin-app-list-empty {
+    color: rgba(247, 248, 250, 0.7);
+}
+
+.zorin-app-menu-search-box {
+    min-height: 42px;
+    margin: 0 4px 10px;
+    border: 1px solid rgba(37, 42, 49, 0.16);
+    border-radius: 13px;
+    background-color: rgba(255, 255, 255, 0.9);
+    padding: 0 14px;
+    spacing: 12px;
+}
+
+.zorin-app-menu-search-box:focus {
+    border-color: #397fc4;
+    box-shadow: inset 0 0 0 1px rgba(57, 127, 196, 0.3);
+}
+
+.zorin-theme-dark .zorin-app-menu-search-box {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+.zorin-theme-dark .zorin-app-menu-search-box:focus {
+    border-color: #62a8ff;
+    box-shadow: inset 0 0 0 1px rgba(98, 168, 255, 0.3);
+}
+
+.zorin-app-menu-search {
+    color: #252a31;
+    background-color: transparent;
+    border: 0;
+    padding: 0;
+}
+
+.zorin-theme-dark .zorin-app-menu-search {
+    color: #f7f8fa;
+}
+
+.zorin-app-menu-search StLabel.hint-text {
+    color: rgba(37, 42, 49, 0.7);
+}
+
+.zorin-theme-dark .zorin-app-menu-search StLabel.hint-text {
+    color: rgba(247, 248, 250, 0.7);
+}
+
+.zorin-app-menu-search-clear {
+    icon-size: 16px;
+}
+
+.zorin-app-menu-app-column {
+    min-width: 0;
+    min-height: 0;
+    spacing: 0;
+}
+
+.zorin-system-search {
+    min-height: 0;
+    padding: 8px 14px 12px;
+}
+
+.zorin-system-search .search-section-content {
+    margin: 0;
+    padding: 8px;
+    border: 0;
+    border-radius: 12px;
+    background-color: rgba(37, 42, 49, 0.05);
+    color: #252a31;
+}
+
+.zorin-theme-dark .zorin-system-search .search-section-content {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #f7f8fa;
+}
+
+.zorin-system-search .grid-search-results {
+    spacing: 8px;
+}
+
+.zorin-system-search .overview-tile,
+.zorin-system-search .grid-search-result {
+    min-width: 100px;
+    padding: 8px;
+    border-radius: 10px;
+    color: #252a31;
+    text-shadow: none;
+}
+
+.zorin-system-search .grid-search-result .overview-icon {
+    icon-size: 32px;
+}
+
+.zorin-system-search .overview-icon {
+    min-width: 100px;
+    min-height: 100px;
+}
+
+.zorin-theme-dark .zorin-system-search .overview-tile,
+.zorin-theme-dark .zorin-system-search .grid-search-result {
+    color: #f7f8fa;
+}
+
+.zorin-system-search .overview-tile:hover,
+.zorin-system-search .overview-tile:focus,
+.zorin-system-search .grid-search-result:hover,
+.zorin-system-search .grid-search-result:focus,
+.zorin-system-search .search-provider-icon:hover,
+.zorin-system-search .search-provider-icon:focus {
+    background-color: rgba(57, 127, 196, 0.14);
+}
+
+.zorin-theme-dark .zorin-system-search .overview-tile:hover,
+.zorin-theme-dark .zorin-system-search .overview-tile:focus,
+.zorin-theme-dark .zorin-system-search .grid-search-result:hover,
+.zorin-theme-dark .zorin-system-search .grid-search-result:focus,
+.zorin-theme-dark .zorin-system-search .search-provider-icon:hover,
+.zorin-theme-dark .zorin-system-search .search-provider-icon:focus {
+    background-color: rgba(98, 168, 255, 0.18);
+}
+
+.zorin-system-search .search-provider-icon {
+    color: #252a31;
+    text-shadow: none;
+}
+
+.zorin-system-search .search-provider-icon .list-search-provider-details {
+    color: #252a31;
+}
+
+.zorin-theme-dark .zorin-system-search .search-provider-icon,
+.zorin-theme-dark .zorin-system-search .search-provider-icon .list-search-provider-details {
+    color: #f7f8fa;
+}
+
+.zorin-system-search .list-search-result-description {
+    color: rgba(37, 42, 49, 0.75);
+}
+
+.zorin-theme-dark .zorin-system-search .list-search-result-description {
+    color: rgba(247, 248, 250, 0.75);
+}
+
+.zorin-system-search .search-statustext {
+    color: #252a31;
+}
+
+.zorin-theme-dark .zorin-system-search .search-statustext {
+    color: #f7f8fa;
+}
+
+.zorin-system-search .search-section-separator {
+    color: rgba(37, 42, 49, 0.6);
+    font-weight: 600;
+}
+
+.zorin-system-search .list-search-result {
+    min-height: 50px;
+    border-radius: 10px;
+    padding: 4px 12px;
+    color: #252a31;
+}
+
+.zorin-system-search .list-search-result:hover,
+.zorin-system-search .list-search-result:focus,
+.zorin-system-search .list-search-result:selected {
+    background-color: #eaf1f9;
+}
+
+.zorin-theme-dark .zorin-system-search .list-search-result,
+.zorin-theme-dark .zorin-system-search .search-section-separator {
+    color: #f7f8fa;
+}
+
+.zorin-theme-dark .zorin-system-search .list-search-result:hover,
+.zorin-theme-dark .zorin-system-search .list-search-result:focus {
+    background-color: rgba(98, 168, 255, 0.18);
+}
+
+.zorin-power-menu .popup-menu-content {
+    padding: 8px;
+    border-radius: 12px;
+}
+
+.zorin-theme-light .zorin-panel-separator {
+    background-color: rgba(22, 27, 35, 0.14);
+}
+
+/* Panel extras */
+.zorin-style-panel {
+    transition-duration: 200ms;
+}
+
+.zorin-style-panel.zorin-floating {
+    border-width: 1px;
+    border-style: solid;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.zorin-task-badge {
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 7px;
+    background-color: #e62d42;
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.zorin-task-progress {
+    height: 3px;
+    margin-bottom: 6px;
+    border-radius: 2px;
+    background-color: rgba(128, 128, 128, 0.4);
+}
+
+.zorin-task-progress-fill {
+    height: 3px;
+    border-radius: 2px;
+}
+
+.zorin-task-title {
+    max-width: 150px;
+    padding-left: 6px;
+    padding-right: 2px;
+    font-size: 13px;
+}
+
+.zorin-show-desktop {
+    width: 8px;
+    min-width: 8px;
+    margin-left: 6px;
+    border-left: 1px solid rgba(128, 128, 128, 0.35);
+    background-color: transparent;
+}
+
+.zorin-show-desktop:hover {
+    background-color: rgba(128, 128, 128, 0.28);
+}
+
+.zorin-workspace-indicator {
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: bold;
+    background-color: transparent;
+}
+
+.zorin-workspace-indicator:hover {
+    background-color: rgba(128, 128, 128, 0.22);
+}
+
+.zorin-quick-row {
+    margin: 0 4px 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background-color: rgba(98, 168, 255, 0.16);
+    border: 1px solid rgba(98, 168, 255, 0.4);
+}
+
+.zorin-quick-row:hover,
+.zorin-quick-row:focus {
+    background-color: rgba(98, 168, 255, 0.26);
+}
+
+.zorin-quick-icon {
+    margin-right: 12px;
+}
+
+.zorin-quick-label {
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.zorin-quick-hint {
+    font-size: 11px;
+    opacity: 150;
+}

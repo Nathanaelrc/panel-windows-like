@@ -1,0 +1,954 @@
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Search from 'resource:///org/gnome/shell/ui/search.js';
+import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
+
+import {applyTheme} from './appearance.js';
+import {parseQuickAction} from './quickActions.js';
+
+const N_ = x => x;
+
+const CATEGORY_DEFINITIONS = [
+    [N_('Favorites'), ['__favorites__'], 'starred-symbolic'],
+    [N_('Frequent'), ['__frequent__'], 'document-open-recent-symbolic'],
+    [N_('All applications'), null, 'view-app-grid-symbolic'],
+    [N_('Accessories'), ['Utility'], 'accessories-text-editor-symbolic'],
+    [N_('Graphics'), ['Graphics'], 'applications-graphics-symbolic'],
+    [N_('Internet'), ['Network', 'WebBrowser'], 'applications-internet-symbolic'],
+    [N_('Games'), ['Game'], 'applications-games-symbolic'],
+    [N_('Office'), ['Office'], 'x-office-document-symbolic'],
+    [N_('Programming'), ['Development'], 'applications-engineering-symbolic'],
+    [N_('Sound & video'), ['Audio', 'Video', 'AudioVideo'], 'applications-multimedia-symbolic'],
+    [N_('System'), ['System', 'Settings'], 'preferences-system-symbolic'],
+];
+
+export class ApplicationsMenuManager {
+    constructor(panel, settings) {
+        this._panel = panel;
+        this._settings = settings;
+        this._overlay = null;
+        this._actor = null;
+        this._monitorSignal = 0;
+        this._revealId = 0;
+        this._searchCloseId = 0;
+        this._isOpen = false;
+        this._powerMenu = null;
+        this._powerMenuManager = null;
+        this._desktopSettings = new Gio.Settings({
+            schema_id: 'org.gnome.desktop.interface',
+        });
+        this._iconThemeSignal = this._desktopSettings.connect(
+            'changed::icon-theme', () => this._refreshApplications());
+        this._settingSignals = [
+            settings.connect('changed::menu-show-frequent', () => {
+                if (!this._frequentButton)
+                    return;
+                const show = settings.get_boolean('menu-show-frequent');
+                this._frequentButton.visible = show;
+                if (!show && this._selectedCategory?.[1]?.[0] === '__frequent__') {
+                    this._selectedCategory = CATEGORY_DEFINITIONS[0];
+                    this._syncCategoryStyles();
+                    this._refreshApplications();
+                }
+            }),
+        ];
+        for (const key of [
+            'appearance-mode',
+            'panel-background-color',
+            'panel-text-color',
+            'panel-border-color',
+            'panel-accent-color',
+            'menu-width',
+            'menu-height',
+            'menu-radius',
+            'menu-left-margin',
+            'menu-bottom-gap',
+            'menu-sidebar-width',
+            'menu-category-width',
+            'menu-column-spacing',
+            'menu-item-spacing',
+            'menu-item-height',
+            'menu-item-padding',
+            'menu-icon-size',
+            'menu-search-height',
+            'menu-application-icon-style',
+        ]) {
+            this._settingSignals.push(settings.connect(`changed::${key}`, () => {
+                this.updateLayout();
+                if (key === 'menu-application-icon-style' ||
+                    key === 'menu-icon-size')
+                    this._refreshApplications();
+            }));
+        }
+    }
+
+    toggle() {
+        if (this._isOpen)
+            this.close();
+        else
+            this.open();
+    }
+
+    prepare() {
+        if (this._actor)
+            return;
+        this._build();
+        this._actor.remove_all_transitions();
+        this._actor.set_scale(1, 1);
+        this._actor.opacity = 0;
+        this._actor.reactive = false;
+        this._actor.hide();
+        this._overlay.opacity = 0;
+        this._overlay.reactive = false;
+        this._overlay.can_focus = false;
+        this._overlay.hide();
+    }
+
+    _build() {
+        this._selectedCategory = CATEGORY_DEFINITIONS[0];
+        this._sidebarButtons = [];
+
+        this._overlay = new St.Widget({
+            name: 'zorin-app-menu-overlay',
+            reactive: true,
+            can_focus: true,
+            visible: true,
+        });
+        this._overlay.set_position(0, 0);
+        this._overlay.set_size(global.stage.width, global.stage.height);
+        this._overlay.connect('button-press-event', () => {
+            this.close();
+            return Clutter.EVENT_STOP;
+        });
+
+        this._actor = new St.BoxLayout({
+            name: 'zorin-app-menu',
+            style_class: 'zorin-app-menu',
+            vertical: true,
+            reactive: true,
+            can_focus: true,
+        });
+        this._actor.connect('button-press-event', () => Clutter.EVENT_STOP);
+        this._actor.connect('key-press-event', (_actor, event) => {
+            const state = event.get_state();
+            const symbol = event.get_key_symbol();
+            if ((state & Clutter.ModifierType.CONTROL_MASK) &&
+                symbol >= Clutter.KEY_1 && symbol <= Clutter.KEY_9) {
+                const favorites = global.settings.get_strv('favorite-apps');
+                const id = favorites[symbol - Clutter.KEY_1];
+                if (id) {
+                    this._openApp(id);
+                    return Clutter.EVENT_STOP;
+                }
+            }
+            if (symbol !== Clutter.KEY_Escape)
+                return Clutter.EVENT_PROPAGATE;
+            this.close();
+            return Clutter.EVENT_STOP;
+        });
+
+        this._actor.add_child(this._createHeader());
+        this._actor.add_child(this._createQuickRow());
+        const body = this._body = new St.BoxLayout({
+            style_class: 'zorin-app-menu-body',
+            x_expand: true,
+            y_expand: true,
+        });
+        body.add_child(this._scrollColumn(
+            this._createSidebar(), 'zorin-sidebar-scroll'));
+        body.add_child(this._scrollColumn(
+            this._createCategories(), 'zorin-category-scroll'));
+        body.add_child(this._createAppColumn());
+        this._actor.add_child(body);
+        this._actor.add_child(this._systemSearch);
+
+        Main.layoutManager.uiGroup.add_child(this._overlay);
+        Main.layoutManager.uiGroup.add_child(this._actor);
+        this._monitorSignal = Main.layoutManager.connect(
+            'monitors-changed', () => this._position());
+        this._position();
+        this.updateLayout();
+        this._refreshApplications();
+    }
+
+    open() {
+        this.prepare();
+        Main.overview.hide();
+        this._selectedCategory = CATEGORY_DEFINITIONS[0];
+        this._syncCategoryStyles();
+        this._refreshApplications();
+        this._position();
+        this._overlay.show();
+        this._actor.show();
+        this._overlay.opacity = 255;
+        this._overlay.reactive = true;
+        this._overlay.can_focus = true;
+        this._actor.remove_all_transitions();
+        this._actor.set_scale(1, 1);
+        this._actor.opacity = 255;
+        this._actor.reactive = true;
+        this._isOpen = true;
+        global.stage.set_key_focus(this._search);
+    }
+
+    close() {
+        if (this._revealId) {
+            GLib.source_remove(this._revealId);
+            this._revealId = 0;
+        }
+        this._destroyPowerMenu();
+        if (this._actor) {
+            this._actor.opacity = 0;
+            this._actor.reactive = false;
+            this._actor.hide();
+        }
+        if (this._overlay) {
+            this._overlay.opacity = 0;
+            this._overlay.reactive = false;
+            this._overlay.can_focus = false;
+            this._overlay.hide();
+        }
+        global.stage.set_key_focus(null);
+        this._isOpen = false;
+    }
+
+    destroy() {
+        this.close();
+        if (this._searchCloseId) {
+            GLib.source_remove(this._searchCloseId);
+            this._searchCloseId = 0;
+        }
+        if (this._iconThemeSignal) {
+            this._desktopSettings.disconnect(this._iconThemeSignal);
+            this._iconThemeSignal = 0;
+        }
+        if (this._monitorSignal) {
+            Main.layoutManager.disconnect(this._monitorSignal);
+            this._monitorSignal = 0;
+        }
+        this._actor?.destroy();
+        this._overlay?.destroy();
+        this._actor = null;
+        this._overlay = null;
+        for (const id of this._settingSignals)
+            this._settings.disconnect(id);
+        this._settingSignals = [];
+    }
+
+    updateTheme() {
+        if (this._actor)
+            applyTheme(this._actor, this._settings);
+    }
+
+    updateLayout() {
+        if (!this._actor)
+            return;
+        this.updateTheme();
+        for (const button of [
+            ...(this._categoryButtons ?? []),
+            ...(this._sidebarButtons ?? []),
+            ...(this._appList?.get_children() ?? []),
+        ]) {
+            if (button instanceof St.Button)
+                this._styleRow(button);
+        }
+        this._actor.style =
+            `${this._actor.style} border-radius: ${this._settings.get_int('menu-radius')}px;`;
+        this._body.style =
+            `spacing: ${this._settings.get_int('menu-column-spacing')}px;`;
+        this._header.style =
+            `padding: 0 ${this._settings.get_int('menu-column-spacing')}px;`;
+        this._headerUser.style =
+            `min-width: ${this._settings.get_int('menu-sidebar-width')}px; ` +
+            `max-width: ${this._settings.get_int('menu-sidebar-width')}px;`;
+        this._sidebarScroll.style =
+            `min-width: ${this._settings.get_int('menu-sidebar-width')}px; ` +
+            `max-width: ${this._settings.get_int('menu-sidebar-width')}px;`;
+        this._categoryScroll.style =
+            `min-width: ${this._settings.get_int('menu-category-width')}px; ` +
+            `max-width: ${this._settings.get_int('menu-category-width')}px;`;
+        this._appList.style =
+            `spacing: ${this._settings.get_int('menu-item-spacing')}px;`;
+        this._updateColumnWidths();
+        this._searchBox.style =
+            `min-height: ${this._settings.get_int('menu-search-height')}px;`;
+        this._position();
+    }
+
+    _createHeader() {
+        const header = this._header = new St.BoxLayout({
+            style_class: 'zorin-app-menu-header',
+            x_expand: true,
+        });
+        const realName = GLib.get_real_name();
+        const userName = realName && realName !== 'Unknown'
+            ? realName
+            : GLib.get_user_name();
+        const user = this._headerUser = new St.Button({
+            style_class: 'zorin-app-menu-user-card',
+            can_focus: true,
+            x_expand: false,
+        });
+        const userBox = new St.BoxLayout({x_expand: true});
+        userBox.add_child(new St.Icon({
+            icon_name: 'avatar-default-symbolic',
+            icon_size: 28,
+        }));
+        userBox.add_child(new St.Label({
+            text: userName,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        user.child = userBox;
+        user.connect('clicked', () => this._openApp(
+            'gnome-user-accounts-panel.desktop'));
+        header.add_child(user);
+        header.add_child(this._createSearch());
+        return header;
+    }
+
+    _scrollColumn(child, styleClass) {
+        const scroll = new St.ScrollView({
+            style_class: styleClass,
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            y_expand: true,
+            child,
+        });
+        if (styleClass === 'zorin-sidebar-scroll')
+            this._sidebarScroll = scroll;
+        else
+            this._categoryScroll = scroll;
+        return scroll;
+    }
+
+    _createSidebar() {
+        const sidebar = this._sidebar = new St.BoxLayout({
+            style_class: 'zorin-app-menu-sidebar',
+            vertical: true,
+            y_expand: true,
+        });
+        const locations = [
+            [_('Home'), GLib.get_home_dir(), 'user-home-symbolic'],
+            [_('Desktop'), GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP),
+                'user-desktop-symbolic'],
+            [_('Documents'), GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS),
+                'x-office-document-symbolic'],
+            [_('Downloads'), GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD),
+                'folder-download-symbolic'],
+            [_('Music'), GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_MUSIC),
+                'folder-music-symbolic'],
+            [_('Pictures'), GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES),
+                'folder-pictures-symbolic'],
+            [_('Videos'), GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS),
+                'folder-videos-symbolic'],
+        ];
+        for (const [label, path, icon] of locations)
+            sidebar.add_child(this._sidebarItem(
+                label, icon, () => this._openFolder(path)));
+
+        sidebar.add_child(new St.Widget({y_expand: true}));
+        sidebar.add_child(new St.Widget({style_class: 'zorin-menu-divider'}));
+        sidebar.add_child(this._sidebarItem(
+            _('Software'), 'system-software-install-symbolic',
+            () => this._openApp('org.gnome.Software.desktop')));
+        sidebar.add_child(this._sidebarItem(
+            _('Settings'), 'preferences-system-symbolic',
+            () => this._openApp('org.gnome.Settings.desktop')));
+        const powerButton = this._sidebarItem(
+            _('Power'), 'system-shutdown-symbolic',
+            () => this._showPowerMenu(powerButton));
+        sidebar.add_child(powerButton);
+        return sidebar;
+    }
+
+    _sidebarItem(label, iconName, callback, prominent = false) {
+        const button = new St.Button({
+            style_class: prominent
+                ? 'zorin-app-menu-user'
+                : 'zorin-app-menu-sidebar-item',
+            can_focus: true,
+            x_expand: true,
+        });
+        const box = new St.BoxLayout({
+            x_expand: true,
+            y_expand: false,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const iconBin = new St.Bin({
+            style_class: 'zorin-app-menu-icon-bin',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+            y_expand: false,
+        });
+        iconBin.set_child(new St.Icon({
+            icon_name: iconName,
+            icon_size: this._settings.get_int('menu-icon-size'),
+        }));
+        box.add_child(iconBin);
+        box.add_child(new St.Label({
+            text: label,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        button.child = box;
+        button.y_expand = false;
+        button._rowBox = box;
+        button._rowIconBin = iconBin;
+        this._styleRow(button);
+        button.connect('clicked', callback);
+        if (!this._sidebarButtons)
+            this._sidebarButtons = [];
+        this._sidebarButtons.push(button);
+        return button;
+    }
+
+    _createCategories() {
+        const container = this._categories = new St.BoxLayout({
+            style_class: 'zorin-app-menu-categories',
+            vertical: true,
+        });
+        this._categoryButtons = [];
+        for (const definition of CATEGORY_DEFINITIONS) {
+            const [label, categories, iconName] = definition;
+            const button = this._sidebarItem(_(label), iconName, () => {
+                this._selectedCategory = definition;
+                this._syncCategoryStyles();
+                this._refreshApplications();
+            });
+            button._category = categories;
+            button.connect('notify::hover', () => {
+                if (!button.hover ||
+                    button._category === this._selectedCategory[1])
+                    return;
+                this._selectedCategory = definition;
+                this._syncCategoryStyles();
+                this._refreshApplications();
+            });
+            if (categories?.[0] === '__frequent__') {
+                this._frequentButton = button;
+                button.visible = this._settings.get_boolean('menu-show-frequent');
+            }
+            container.add_child(button);
+            this._categoryButtons.push(button);
+        }
+        this._syncCategoryStyles();
+        return container;
+    }
+
+    _syncCategoryStyles() {
+        for (const button of this._categoryButtons ?? []) {
+            if (button._category === this._selectedCategory[1])
+                button.add_style_pseudo_class('checked');
+            else
+                button.remove_style_pseudo_class('checked');
+        }
+    }
+
+    _createAppColumn() {
+        const column = this._appColumn = new St.BoxLayout({
+            style_class: 'zorin-app-menu-app-column',
+            vertical: true,
+            x_expand: true,
+            y_expand: true,
+        });
+        this._appList = new St.BoxLayout({
+            style_class: 'zorin-app-list',
+            vertical: true,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+        });
+        const scroll = new St.ScrollView({
+            style_class: 'zorin-app-list-scroll',
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            x_expand: true,
+            y_expand: true,
+            child: this._appList,
+        });
+        this._systemSearch = new Search.SearchResultsView();
+        this._systemSearch.add_style_class_name('zorin-system-search');
+        const appProvider = this._systemSearch._providers.find(
+            provider => provider.id === 'applications');
+        if (appProvider?.createResultObject) {
+            const createResult = appProvider.createResultObject.bind(appProvider);
+            appProvider.createResultObject = meta => {
+                const result = createResult(meta);
+                if (result.icon?._setSizeManually)
+                    result.icon.setIconSize(32);
+                return result;
+            };
+        }
+        this._systemSearch.hide();
+        this._watchSearchResults();
+        column.add_child(scroll);
+        this._appScroll = scroll;
+        return column;
+    }
+
+    _watchSearchResults() {
+        const watched = new WeakSet();
+        const watchButton = button => {
+            if (!(button instanceof St.Button) || watched.has(button))
+                return;
+            watched.add(button);
+            button.connect('clicked', () => this._queueSearchClose());
+        };
+        const watchDisplay = display => {
+            const container = display._grid ?? display._content;
+            if (!container)
+                return;
+            watchButton(display.providerInfo);
+            container.connect('child-added', (_container, child) => watchButton(child));
+            for (const child of container.get_children())
+                watchButton(child);
+        };
+        // SearchResultsView's provider containers are internal Shell APIs.
+        const content = this._systemSearch._content;
+        content.connect('child-added', (_content, display) => watchDisplay(display));
+        for (const display of content.get_children())
+            watchDisplay(display);
+    }
+
+    _queueSearchClose() {
+        if (this._searchCloseId)
+            return;
+        this._searchCloseId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._searchCloseId = 0;
+            Main.overview.hide();
+            this.close();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _createSearch() {
+        const box = this._searchBox = new St.BoxLayout({
+            style_class: 'zorin-app-menu-search-box',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        box.add_child(new St.Icon({
+            icon_name: 'edit-find-symbolic',
+            icon_size: 18,
+        }));
+        this._search = new St.Entry({
+            style_class: 'zorin-app-menu-search',
+            hint_text: _('Search apps, files and settings'),
+            can_focus: true,
+            x_expand: true,
+        });
+        this._search.clutter_text.connect('key-focus-in',
+            () => box.add_style_pseudo_class('focus'));
+        this._search.clutter_text.connect('key-focus-out',
+            () => box.remove_style_pseudo_class('focus'));
+        const clearIcon = new St.Icon({
+            style_class: 'zorin-app-menu-search-clear',
+            icon_name: 'edit-clear-symbolic',
+            icon_size: 16,
+        });
+        this._search.connect('notify::text', () => {
+            this._search.set_secondary_icon(
+                this._search.get_text() ? clearIcon : null);
+            this._refreshApplications();
+        });
+        this._search.connect(
+            'secondary-icon-clicked', () => this._search.set_text(''));
+        this._search.connect('key-press-event', (_actor, event) => {
+            const symbol = event.get_key_symbol();
+            if (symbol === Clutter.KEY_Return ||
+                symbol === Clutter.KEY_KP_Enter) {
+                if (this._quickAction) {
+                    this._runQuickAction();
+                    return Clutter.EVENT_STOP;
+                }
+                if (this._systemSearch.visible) {
+                    this._systemSearch.activateDefault();
+                    this._queueSearchClose();
+                    return Clutter.EVENT_STOP;
+                }
+            } else if (symbol === Clutter.KEY_Down &&
+                       this._systemSearch.visible) {
+                this._systemSearch.navigateFocus(St.DirectionType.DOWN);
+                return Clutter.EVENT_STOP;
+            } else if (symbol === Clutter.KEY_Escape) {
+                this.close();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+        box.add_child(this._search);
+        return box;
+    }
+
+    _createQuickRow() {
+        this._quickIcon = new St.Icon({
+            style_class: 'zorin-quick-icon',
+            icon_size: 22,
+        });
+        this._quickLabel = new St.Label({
+            style_class: 'zorin-quick-label',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._quickHint = new St.Label({
+            style_class: 'zorin-quick-hint',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const content = new St.BoxLayout({x_expand: true});
+        content.add_child(this._quickIcon);
+        content.add_child(this._quickLabel);
+        content.add_child(this._quickHint);
+        this._quickRow = new St.Button({
+            style_class: 'zorin-quick-row',
+            can_focus: true,
+            x_expand: true,
+            child: content,
+            visible: false,
+        });
+        this._quickRow.connect('clicked', () => this._runQuickAction());
+        return this._quickRow;
+    }
+
+    _updateQuickRow(text) {
+        this._quickAction = this._settings.get_boolean('menu-quick-answers')
+            ? parseQuickAction(text)
+            : null;
+        const action = this._quickAction;
+        if (!action) {
+            this._quickRow.hide();
+            return;
+        }
+        const presentation = {
+            math: ['accessories-calculator-symbolic', action.text, _('Enter to copy')],
+            units: ['accessories-calculator-symbolic', action.text, _('Enter to copy')],
+            command: ['utilities-terminal-symbolic', action.text, _('Enter to run')],
+            web: ['web-browser-symbolic', _('Search the web for "%s"').format(action.text), _('Enter to open')],
+        }[action.type];
+        [this._quickIcon.icon_name, this._quickLabel.text, this._quickHint.text] = presentation;
+        this._quickRow.show();
+    }
+
+    _runQuickAction() {
+        const action = this._quickAction;
+        if (!action)
+            return;
+        try {
+            const context = global.create_app_launch_context(0, -1);
+            if (action.type === 'math' || action.type === 'units') {
+                St.Clipboard.get_default().set_text(
+                    St.ClipboardType.CLIPBOARD, action.value);
+            } else if (action.type === 'command') {
+                Gio.AppInfo.create_from_commandline(
+                    action.value, null, Gio.AppInfoCreateFlags.NONE)
+                    .launch([], context);
+            } else {
+                Gio.AppInfo.launch_default_for_uri(
+                    `https://duckduckgo.com/?q=${encodeURIComponent(action.value)}`,
+                    context);
+            }
+        } catch (error) {
+            logError(error, 'Zorin Style Panel quick action failed');
+        }
+        this._queueSearchClose();
+    }
+
+    _refreshApplications() {
+        if (!this._appList)
+            return;
+        const query = this._search?.get_text().trim().toLocaleLowerCase() ?? '';
+        this._updateQuickRow(this._search?.get_text() ?? '');
+        if (query.length > 0) {
+            this._body.hide();
+            this._systemSearch.show();
+            this._systemSearch.setTerms(query.split(/\s+/));
+            return;
+        }
+
+        this._systemSearch.setTerms([]);
+        this._systemSearch.hide();
+        this._body.show();
+        this._appList.destroy_all_children();
+        const apps = Shell.AppSystem.get_default().get_installed()
+            .filter(info => info.should_show())
+            .filter(info => this._matchesCategory(info))
+            .sort((a, b) => a.get_name().localeCompare(b.get_name()));
+        if (this._selectedCategory?.[1]?.[0] === '__frequent__') {
+            const order = Shell.AppUsage.get_default().get_most_used()
+                .map(app => app.get_id());
+            apps.sort((a, b) => order.indexOf(a.get_id()) - order.indexOf(b.get_id()));
+        }
+        this._appScroll.vadjustment.value = 0;
+
+        if (apps.length === 0) {
+            this._appList.add_child(new St.Label({
+                style_class: 'zorin-app-list-empty',
+                text: query
+                    ? _('No matching applications')
+                    : _('No applications'),
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+                x_expand: true,
+                y_expand: true,
+            }));
+            return;
+        }
+
+        for (const app of apps)
+            this._appList.add_child(this._createAppItem(app));
+    }
+
+    _matchesCategory(app) {
+        const categories = this._selectedCategory?.[1];
+        if (!categories)
+            return true;
+        if (categories?.[0] === '__frequent__') {
+            return Shell.AppUsage.get_default().get_most_used()
+                .slice(0, 12)
+                .some(used => used.get_id() === app.get_id());
+        }
+        if (categories[0] === '__favorites__') {
+            return global.settings.get_strv('favorite-apps')
+                .includes(app.get_id());
+        }
+        const appCategories = app.get_categories()?.split(';') ?? [];
+        return categories.some(category => appCategories.includes(category));
+    }
+
+    _createAppItem(appInfo) {
+        const button = new St.Button({
+            style_class: 'zorin-app-menu-item',
+            can_focus: true,
+            x_expand: true,
+        });
+        const box = new St.BoxLayout({
+            x_expand: true,
+            y_expand: false,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const iconBin = new St.Bin({
+            style_class: 'zorin-app-menu-icon-bin',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+            y_expand: false,
+        });
+        iconBin.set_child(this._createApplicationIcon(appInfo));
+        box.add_child(iconBin);
+        const text = new St.BoxLayout({
+            vertical: true,
+            x_expand: true,
+            y_expand: false,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const title = new St.Label({
+            text: appInfo.get_name(),
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'zorin-app-menu-item-title',
+        });
+        title.clutter_text.set_line_wrap(false);
+        title.clutter_text.ellipsize = 3;
+        text.add_child(title);
+        const descriptionText = appInfo.get_description?.() ?? '';
+        if (descriptionText) {
+            const description = new St.Label({
+                text: descriptionText,
+                x_expand: true,
+                style_class: 'zorin-app-menu-item-description',
+            });
+            description.clutter_text.set_line_wrap(false);
+            description.clutter_text.ellipsize = 3;
+            text.add_child(description);
+        }
+        box.add_child(text);
+        button.child = box;
+        button._isAppItem = true;
+        button.y_expand = false;
+        button._rowBox = box;
+        button._rowIconBin = iconBin;
+        this._styleRow(button);
+        button.connect('clicked', () => {
+            this.close();
+            const app = Shell.AppSystem.get_default()
+                .lookup_app(appInfo.get_id());
+            if (app)
+                app.activate();
+            else
+                appInfo.launch([], global.create_app_launch_context(0, -1));
+        });
+        button.connect('button-press-event', (_actor, event) => {
+            if (event.get_button() !== Clutter.BUTTON_SECONDARY)
+                return Clutter.EVENT_PROPAGATE;
+            this._toggleFavorite(appInfo);
+            return Clutter.EVENT_STOP;
+        });
+        return button;
+    }
+
+    _styleRow(button) {
+        const rowHeight = this._settings.get_int('menu-item-height');
+        button.style =
+            `min-height: ${rowHeight}px; ` +
+            `max-height: ${rowHeight}px; ` +
+            `height: ${rowHeight}px; ` +
+            `padding-left: ${this._settings.get_int('menu-item-padding')}px; ` +
+            `padding-right: ${this._settings.get_int('menu-item-padding')}px; ` +
+            `spacing: ${this._settings.get_int('menu-item-spacing')}px;`;
+        if (button._isAppItem && this._appColumnWidth) {
+            const rowWidth = this._appColumnWidth - 12;
+            button.style +=
+                ` min-width: ${rowWidth}px;` +
+                ` max-width: ${rowWidth}px;`;
+            button.set_size(rowWidth, rowHeight);
+        } else {
+            button.set_height(rowHeight);
+        }
+        if (button._rowBox) {
+            button._rowBox.style =
+                `spacing: ${this._settings.get_int('menu-item-spacing')}px;`;
+        }
+        if (button._rowIconBin) {
+            const iconSize = Math.min(
+                this._settings.get_int('menu-icon-size'),
+                Math.max(16, rowHeight - 18));
+            button._rowIconBin.style =
+                `min-width: ${iconSize + 8}px; ` +
+                `max-width: ${iconSize + 8}px; ` +
+                `min-height: ${iconSize + 8}px;`;
+            const icon = button._rowIconBin.child;
+            if (icon)
+                icon.icon_size = iconSize;
+        }
+    }
+
+    _createApplicationIcon(appInfo) {
+        const size = Math.min(
+            this._settings.get_int('menu-icon-size'),
+            Math.max(16, this._settings.get_int('menu-item-height') - 18));
+        if (this._settings.get_string('menu-application-icon-style') === 'system')
+            return new St.Icon({gicon: appInfo.get_icon(), icon_size: size});
+
+        const icon = appInfo.get_icon();
+        const names = icon instanceof Gio.ThemedIcon ? icon.get_names() : [];
+        const base = names.find(name => name && !name.endsWith('-symbolic'));
+        return new St.Icon({
+            icon_name: base ? `${base}-symbolic` : 'application-x-executable-symbolic',
+            fallback_icon_name: base || 'application-x-executable',
+            icon_size: size,
+        });
+    }
+
+    _toggleFavorite(appInfo) {
+        const favorites = new Gio.Settings({schema_id: 'org.gnome.shell'})
+            .get_strv('favorite-apps');
+        const id = appInfo.get_id();
+        if (!id)
+            return;
+        const next = favorites.includes(id)
+            ? favorites.filter(item => item !== id)
+            : [...favorites, id];
+        global.settings.set_strv('favorite-apps', next);
+    }
+
+    _openFolder(path) {
+        this.close();
+        if (!path)
+            return;
+        const uri = Gio.File.new_for_path(path).get_uri();
+        Gio.AppInfo.launch_default_for_uri(
+            uri, global.create_app_launch_context(0, -1), null);
+    }
+
+    _openApp(id) {
+        this.close();
+        const app = Shell.AppSystem.get_default().lookup_app(id);
+        app?.activate();
+    }
+
+    _showPowerMenu(source) {
+        this._destroyPowerMenu();
+        const actions = SystemActions.getDefault();
+        const menu = this._powerMenu =
+            new PopupMenu.PopupMenu(source, 0.0, St.Side.LEFT);
+
+        menu.actor.add_style_class_name('zorin-power-menu');
+        menu.addAction(_('Suspend'),
+            () => this._runPowerAction(actions, 'canSuspend', 'activateSuspend'));
+        menu.addAction(_('Restart…'),
+            () => this._runPowerAction(actions, 'canRestart', 'activateRestart'));
+        menu.addAction(_('Power Off…'),
+            () => this._runPowerAction(actions, 'canPowerOff', 'activatePowerOff'));
+        menu.addAction(_('Log Out…'),
+            () => this._runPowerAction(actions, 'canLogout', 'activateLogout'));
+
+        Main.layoutManager.uiGroup.add_child(menu.actor);
+        menu.actor.hide();
+        this._powerMenuManager = new PopupMenu.PopupMenuManager(source);
+        this._powerMenuManager.addMenu(menu);
+        menu.open();
+        this._powerMenuManager.ignoreRelease();
+    }
+
+    _destroyPowerMenu() {
+        if (this._powerMenu) {
+            this._powerMenu.close();
+            this._powerMenu.destroy();
+            this._powerMenu = null;
+        }
+        this._powerMenuManager = null;
+    }
+
+    _runPowerAction(actions, capability, method) {
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this.close();
+            actions.forceUpdate();
+            if (actions[capability])
+                actions[method]();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _position() {
+        if (!this._actor)
+            return;
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor)
+            return;
+        const width = Math.min(
+            this._settings.get_int('menu-width'), monitor.width - 24);
+        const height = Math.min(
+            this._settings.get_int('menu-height'),
+            monitor.height - this._panel.height - 32);
+        this._actor.set_size(width, height);
+        this._updateColumnWidths(width);
+        this._actor.set_position(
+            monitor.x + this._settings.get_int('menu-left-margin'),
+            this._panel.y - height -
+                this._settings.get_int('menu-bottom-gap'));
+        this._overlay.set_position(0, 0);
+        this._overlay.set_size(global.stage.width, global.stage.height);
+    }
+
+    _updateColumnWidths(menuWidth = this._actor?.width) {
+        if (!menuWidth || !this._appColumn)
+            return;
+        const sidebarWidth = this._settings.get_int('menu-sidebar-width');
+        const categoryWidth = this._settings.get_int('menu-category-width');
+        const spacing = this._settings.get_int('menu-column-spacing');
+        const bodyPadding = 28;
+        const appWidth = Math.max(
+            260,
+            menuWidth - sidebarWidth - categoryWidth -
+                spacing * 2 - bodyPadding);
+        this._appColumn.style =
+            `min-width: ${appWidth}px; max-width: ${appWidth}px;`;
+        this._appColumnWidth = appWidth;
+        for (const child of this._appList?.get_children() ?? [])
+            this._styleRow(child);
+    }
+}

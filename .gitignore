@@ -1,0 +1,4 @@
+*.shell-extension.zip
+gschemas.compiled
+locale/
+dist/

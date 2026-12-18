@@ -1,0 +1,29 @@
+name: Build extension
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install checks
+        run: sudo apt-get update && sudo apt-get install -y gjs gettext libglib2.0-bin gnome-shell
+      - name: Validate schema and translations
+        run: |
+          glib-compile-schemas --strict --dry-run schemas
+          for file in po/*.po; do msgfmt --check -o /dev/null "$file"; done
+      - name: Test pure helpers
+        run: gjs -m tests/quickActions.test.js
+      - name: Package
+        run: ./scripts/package.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shell-extension
+          path: dist/*.shell-extension.zip
+          if-no-files-found: error

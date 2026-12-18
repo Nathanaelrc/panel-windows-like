@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="zorin-style-panel">
+  <schema id="org.gnome.shell.extensions.zorin-style-panel"
+          path="/org/gnome/shell/extensions/zorin-style-panel/">
+    <key name="panel-height" type="i">
+      <default>48</default>
+      <range min="40" max="72"/>
+      <summary>Panel height</summary>
+      <description>Logical panel height before theme scaling.</description>
+    </key>
+    <key name="appearance-mode" type="s">
+      <default>'system'</default>
+      <choices>
+        <choice value='system'/>
+        <choice value='light'/>
+        <choice value='dark'/>
+        <choice value='custom'/>
+      </choices>
+      <summary>Panel appearance</summary>
+      <description>Follow the system theme or use light, dark, or custom colors.</description>
+    </key>
+    <key name="panel-background-color" type="s">
+      <default>'rgba(247, 248, 250, 0.97)'</default>
+      <summary>Custom panel background</summary>
+    </key>
+    <key name="panel-text-color" type="s">
+      <default>'#242830'</default>
+      <summary>Custom panel text color</summary>
+    </key>
+    <key name="panel-border-color" type="s">
+      <default>'rgba(22, 27, 35, 0.16)'</default>
+      <summary>Custom panel border color</summary>
+    </key>
+    <key name="panel-accent-color" type="s">
+      <default>'#397fc4'</default>
+      <summary>Custom panel accent color</summary>
+    </key>
+    <key name="app-menu-icon" type="s">
+      <default>'start-here'</default>
+      <summary>Applications menu icon</summary>
+    </key>
+    <key name="app-menu-icon-style" type="s">
+      <default>'system'</default>
+      <choices>
+        <choice value='system'/>
+        <choice value='symbolic'/>
+      </choices>
+      <summary>Applications menu icon style</summary>
+    </key>
+    <key name="launcher-icon-size" type="i">
+      <default>26</default>
+      <range min="16" max="48"/>
+      <summary>Applications menu launcher icon size</summary>
+    </key>
+    <key name="menu-application-icon-style" type="s">
+      <default>'system'</default>
+      <choices>
+        <choice value='system'/>
+        <choice value='symbolic'/>
+      </choices>
+      <summary>Application icon style in the menu</summary>
+    </key>
+    <key name="menu-width" type="i">
+      <default>860</default>
+      <range min="560" max="1100"/>
+      <summary>Applications menu width</summary>
+    </key>
+    <key name="menu-height" type="i">
+      <default>548</default>
+      <range min="360" max="800"/>
+      <summary>Applications menu height</summary>
+    </key>
+    <key name="menu-radius" type="i">
+      <default>14</default>
+      <range min="0" max="28"/>
+      <summary>Applications menu corner radius</summary>
+    </key>
+    <key name="menu-sidebar-width" type="i">
+      <default>190</default>
+      <range min="140" max="300"/>
+      <summary>Applications menu sidebar width</summary>
+    </key>
+    <key name="menu-category-width" type="i">
+      <default>210</default>
+      <range min="140" max="320"/>
+      <summary>Applications menu category width</summary>
+    </key>
+    <key name="menu-column-spacing" type="i">
+      <default>8</default>
+      <range min="0" max="24"/>
+      <summary>Applications menu column spacing</summary>
+    </key>
+    <key name="menu-left-margin" type="i">
+      <default>12</default>
+      <range min="0" max="100"/>
+      <summary>Applications menu left margin</summary>
+    </key>
+    <key name="menu-bottom-gap" type="i">
+      <default>10</default>
+      <range min="0" max="32"/>
+      <summary>Applications menu gap above panel</summary>
+    </key>
+    <key name="menu-item-height" type="i">
+      <default>50</default>
+      <range min="34" max="72"/>
+      <summary>Applications menu row height</summary>
+    </key>
+    <key name="menu-item-padding" type="i">
+      <default>12</default>
+      <range min="0" max="30"/>
+      <summary>Applications menu row padding</summary>
+    </key>
+    <key name="menu-item-spacing" type="i">
+      <default>10</default>
+      <range min="0" max="24"/>
+      <summary>Applications menu icon spacing</summary>
+    </key>
+    <key name="menu-icon-size" type="i">
+      <default>20</default>
+      <range min="16" max="48"/>
+      <summary>Applications menu icon size</summary>
+    </key>
+    <key name="menu-search-height" type="i">
+      <default>42</default>
+      <range min="32" max="64"/>
+      <summary>Applications menu search height</summary>
+    </key>
+    <key name="icon-size" type="i">
+      <default>30</default>
+      <range min="20" max="48"/>
+      <summary>Task icon size</summary>
+      <description>Logical application icon size.</description>
+    </key>
+    <key name="panel-horizontal-padding" type="i">
+      <default>12</default>
+      <range min="0" max="32"/>
+      <summary>Panel side padding</summary>
+      <description>Horizontal padding inside the panel.</description>
+    </key>
+    <key name="panel-spacing" type="i">
+      <default>10</default>
+      <range min="0" max="20"/>
+      <summary>Panel section spacing</summary>
+      <description>Spacing between the panel sections.</description>
+    </key>
+    <key name="task-spacing" type="i">
+      <default>10</default>
+      <range min="0" max="20"/>
+      <summary>Application spacing</summary>
+      <description>Spacing between application buttons.</description>
+    </key>
+    <key name="task-horizontal-padding" type="i">
+      <default>8</default>
+      <range min="0" max="16"/>
+      <summary>Application button padding</summary>
+      <description>Horizontal padding within application buttons.</description>
+    </key>
+    <key name="status-spacing" type="i">
+      <default>10</default>
+      <range min="0" max="20"/>
+      <summary>Status icon spacing</summary>
+      <description>Spacing between clock and system status controls.</description>
+    </key>
+    <key name="show-running-apps" type="b">
+      <default>true</default>
+      <summary>Show running applications</summary>
+      <description>Append non-favorite running applications to the taskbar.</description>
+    </key>
+    <key name="show-window-previews" type="b">
+      <default>true</default>
+      <summary>Show window previews</summary>
+      <description>Show window thumbnails when hovering running applications.</description>
+    </key>
+    <key name="group-windows" type="b">
+      <default>true</default>
+      <summary>Group windows</summary>
+      <description>Combine all windows of an application in one taskbar button.</description>
+    </key>
+    <key name="show-window-titles" type="b">
+      <default>false</default>
+      <summary>Show window titles</summary>
+      <description>Show the window title beside the icon when windows are not grouped.</description>
+    </key>
+    <key name="current-monitor-only" type="b">
+      <default>false</default>
+      <summary>Current monitor only</summary>
+      <description>Show only windows located on the panel monitor.</description>
+    </key>
+    <key name="show-badges" type="b">
+      <default>true</default>
+      <summary>Show badges</summary>
+      <description>Show notification counters on taskbar icons.</description>
+    </key>
+    <key name="scroll-cycle-windows" type="b">
+      <default>true</default>
+      <summary>Scroll to cycle windows</summary>
+      <description>Scroll over an application icon to cycle its windows.</description>
+    </key>
+    <key name="show-desktop-button" type="b">
+      <default>false</default>
+      <summary>Show desktop button</summary>
+      <description>Show a button at the panel edge that minimizes all windows.</description>
+    </key>
+    <key name="show-workspace-indicator" type="b">
+      <default>false</default>
+      <summary>Workspace indicator</summary>
+      <description>Show the active workspace; scroll over it to switch.</description>
+    </key>
+    <key name="panel-floating" type="b">
+      <default>false</default>
+      <summary>Floating panel</summary>
+      <description>Detach the panel from the screen edges with margins and rounded corners.</description>
+    </key>
+    <key name="panel-margin" type="i">
+      <default>8</default>
+      <range min="0" max="32"/>
+      <summary>Floating margin</summary>
+      <description>Distance between the floating panel and the screen edges.</description>
+    </key>
+    <key name="panel-radius" type="i">
+      <default>16</default>
+      <range min="0" max="32"/>
+      <summary>Panel corner radius</summary>
+      <description>Corner radius of the floating panel.</description>
+    </key>
+    <key name="panel-autohide" type="b">
+      <default>false</default>
+      <summary>Smart auto-hide</summary>
+      <description>Hide the panel while a window overlaps it.</description>
+    </key>
+    <key name="dynamic-transparency" type="b">
+      <default>false</default>
+      <summary>Dynamic transparency</summary>
+      <description>Make the panel translucent unless a window is maximized.</description>
+    </key>
+    <key name="use-system-accent" type="b">
+      <default>false</default>
+      <summary>Use system accent</summary>
+      <description>Use the GNOME accent color for active indicators (GNOME 47+).</description>
+    </key>
+    <key name="menu-show-frequent" type="b">
+      <default>true</default>
+      <summary>Frequent applications</summary>
+      <description>Add a Frequent category to the applications menu.</description>
+    </key>
+    <key name="menu-quick-answers" type="b">
+      <default>true</default>
+      <summary>Calculator and commands</summary>
+      <description>Search field understands = math, > commands and ! web searches.</description>
+    </key>
+    <key name="menu-shortcut" type="as">
+      <default>[]</default>
+      <summary>Applications menu shortcut</summary>
+      <description>Optional keyboard shortcut that toggles the applications menu.</description>
+    </key>
+    <key name="center-taskbar" type="b">
+      <default>false</default>
+      <summary>Center taskbar</summary>
+      <description>Center application icons in the free panel space.</description>
+    </key>
+    <key name="show-secondary-monitors" type="b">
+      <default>false</default>
+      <summary>Taskbars on secondary monitors</summary>
+      <description>Create compact taskbars on non-primary monitors.</description>
+    </key>
+  </schema>
+</schemalist>
