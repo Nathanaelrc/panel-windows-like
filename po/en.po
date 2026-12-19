@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: zorin-style-panel 0.6.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 19:30-0300\n"
+"POT-Creation-Date: 2026-12-18 22:02-0300\n"
 "PO-Revision-Date: 2026-12-18 19:45-0300\n"
 "Last-Translator: Zorin Style Panel\n"
 "Language-Team: English\n"
@@ -15,132 +15,132 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: applicationsMenu.js:19
+#: applicationsMenu.js:20
 msgid "Favorites"
 msgstr "Favorites"
 
-#: applicationsMenu.js:20
+#: applicationsMenu.js:21
 msgid "Frequent"
 msgstr "Frequent"
 
-#: applicationsMenu.js:21
+#: applicationsMenu.js:22
 msgid "All applications"
 msgstr "All applications"
 
-#: applicationsMenu.js:22
+#: applicationsMenu.js:23
 msgid "Accessories"
 msgstr "Accessories"
 
-#: applicationsMenu.js:23
+#: applicationsMenu.js:24
 msgid "Graphics"
 msgstr "Graphics"
 
-#: applicationsMenu.js:24
+#: applicationsMenu.js:25
 msgid "Internet"
 msgstr "Internet"
 
-#: applicationsMenu.js:25
+#: applicationsMenu.js:26
 msgid "Games"
 msgstr "Games"
 
-#: applicationsMenu.js:26
+#: applicationsMenu.js:27
 msgid "Office"
 msgstr "Office"
 
-#: applicationsMenu.js:27
+#: applicationsMenu.js:28
 msgid "Programming"
 msgstr "Programming"
 
-#: applicationsMenu.js:28
+#: applicationsMenu.js:29
 msgid "Sound & video"
 msgstr "Sound & video"
 
-#: applicationsMenu.js:29
+#: applicationsMenu.js:30
 msgid "System"
 msgstr "System"
 
-#: applicationsMenu.js:338
+#: applicationsMenu.js:343
 msgid "Home"
 msgstr "Home"
 
-#: applicationsMenu.js:339
+#: applicationsMenu.js:344
 msgid "Desktop"
 msgstr "Desktop"
 
-#: applicationsMenu.js:341
+#: applicationsMenu.js:346
 msgid "Documents"
 msgstr "Documents"
 
-#: applicationsMenu.js:343
+#: applicationsMenu.js:348
 msgid "Downloads"
 msgstr "Downloads"
 
-#: applicationsMenu.js:345
+#: applicationsMenu.js:350
 msgid "Music"
 msgstr "Music"
 
-#: applicationsMenu.js:347
+#: applicationsMenu.js:352
 msgid "Pictures"
 msgstr "Pictures"
 
-#: applicationsMenu.js:349
+#: applicationsMenu.js:354
 msgid "Videos"
 msgstr "Videos"
 
-#: applicationsMenu.js:359
+#: applicationsMenu.js:364
 msgid "Software"
 msgstr "Software"
 
-#: applicationsMenu.js:362
+#: applicationsMenu.js:367
 msgid "Settings"
 msgstr "Settings"
 
-#: applicationsMenu.js:365
+#: applicationsMenu.js:370
 msgid "Power"
 msgstr "Power"
 
-#: applicationsMenu.js:542
+#: applicationsMenu.js:578
 msgid "Search apps, files and settings"
 msgstr "Search apps, files and settings"
 
-#: applicationsMenu.js:628 applicationsMenu.js:629
+#: applicationsMenu.js:664 applicationsMenu.js:665
 msgid "Enter to copy"
 msgstr "Enter to copy"
 
-#: applicationsMenu.js:630
+#: applicationsMenu.js:666
 msgid "Enter to run"
 msgstr "Enter to run"
 
-#: applicationsMenu.js:631
+#: applicationsMenu.js:667
 #, javascript-format
 msgid "Search the web for \"%s\""
 msgstr "Search the web for \"%s\""
 
-#: applicationsMenu.js:631
+#: applicationsMenu.js:667
 msgid "Enter to open"
 msgstr "Enter to open"
 
-#: applicationsMenu.js:692
+#: applicationsMenu.js:728
 msgid "No matching applications"
 msgstr "No matching applications"
 
-#: applicationsMenu.js:693
+#: applicationsMenu.js:729
 msgid "No applications"
 msgstr "No applications"
 
-#: applicationsMenu.js:880
+#: applicationsMenu.js:916
 msgid "Suspend"
 msgstr "Suspend"
 
-#: applicationsMenu.js:882
+#: applicationsMenu.js:918
 msgid "Restart…"
 msgstr "Restart…"
 
-#: applicationsMenu.js:884
+#: applicationsMenu.js:920
 msgid "Power Off…"
 msgstr "Power Off…"
 
-#: applicationsMenu.js:886
+#: applicationsMenu.js:922
 msgid "Log Out…"
 msgstr "Log Out…"
 
@@ -297,339 +297,367 @@ msgid "Panel height"
 msgstr "Panel height"
 
 #: prefs.js:72
+msgid "Panel position"
+msgstr "Panel position"
+
+#: prefs.js:74
+msgid "Bottom"
+msgstr "Bottom"
+
+#: prefs.js:74
+msgid "Top"
+msgstr "Top"
+
+#: prefs.js:74
+msgid "Left"
+msgstr "Left"
+
+#: prefs.js:74
+msgid "Right"
+msgstr "Right"
+
+#: prefs.js:76
 msgid "Application icon size"
 msgstr "Application icon size"
 
-#: prefs.js:74
+#: prefs.js:78
 msgid "Menu launcher icon size"
 msgstr "Menu launcher icon size"
 
-#: prefs.js:76
+#: prefs.js:80
 msgid "Panel side padding"
 msgstr "Panel side padding"
 
-#: prefs.js:78
+#: prefs.js:82
 msgid "Section spacing"
 msgstr "Section spacing"
 
-#: prefs.js:80
+#: prefs.js:84
 msgid "Application spacing"
 msgstr "Application spacing"
 
-#: prefs.js:82
+#: prefs.js:86
 msgid "Application padding"
 msgstr "Application padding"
 
-#: prefs.js:84
+#: prefs.js:88
 msgid "Status icon spacing"
 msgstr "Status icon spacing"
 
-#: prefs.js:86
+#: prefs.js:90
 msgid "Center taskbar"
 msgstr "Center taskbar"
 
-#: prefs.js:87
+#: prefs.js:91
 msgid "Center application icons in the available panel space."
 msgstr "Center application icons in the available panel space."
 
-#: prefs.js:89
+#: prefs.js:93
+msgid "Center applications menu button"
+msgstr "Center applications menu button"
+
+#: prefs.js:94
+msgid "Place the menu button next to the centered application icons."
+msgstr "Place the menu button next to the centered application icons."
+
+#: prefs.js:96
 msgid "Floating panel"
 msgstr "Floating panel"
 
-#: prefs.js:90
+#: prefs.js:97
 msgid "Detach the panel from the monitor edges."
 msgstr "Detach the panel from the monitor edges."
 
-#: prefs.js:92
+#: prefs.js:99
 msgid "Floating margin"
 msgstr "Floating margin"
 
-#: prefs.js:94
+#: prefs.js:101
 msgid "Panel corner radius"
 msgstr "Panel corner radius"
 
-#: prefs.js:96
+#: prefs.js:103
 msgid "Smart auto-hide"
 msgstr "Smart auto-hide"
 
-#: prefs.js:97
+#: prefs.js:104
 msgid "Hide only when a window overlaps the panel."
 msgstr "Hide only when a window overlaps the panel."
 
-#: prefs.js:99
+#: prefs.js:106
 msgid "Dynamic transparency"
 msgstr "Dynamic transparency"
 
-#: prefs.js:100
+#: prefs.js:107
 msgid "Use more transparency when no window is maximized."
 msgstr "Use more transparency when no window is maximized."
 
-#: prefs.js:103
+#: prefs.js:110
 msgid "Menu width"
 msgstr "Menu width"
 
-#: prefs.js:105
+#: prefs.js:112
 msgid "Menu height"
 msgstr "Menu height"
 
-#: prefs.js:107
+#: prefs.js:114
 msgid "Corner radius"
 msgstr "Corner radius"
 
-#: prefs.js:109
+#: prefs.js:116
 msgid "Sidebar width"
 msgstr "Sidebar width"
 
-#: prefs.js:111
+#: prefs.js:118
 msgid "Category width"
 msgstr "Category width"
 
-#: prefs.js:113
+#: prefs.js:120
 msgid "Column spacing"
 msgstr "Column spacing"
 
-#: prefs.js:115
+#: prefs.js:122
 msgid "Left margin"
 msgstr "Left margin"
 
-#: prefs.js:117
+#: prefs.js:124
 msgid "Gap above panel"
 msgstr "Gap above panel"
 
-#: prefs.js:119
+#: prefs.js:126
 msgid "Application row height"
 msgstr "Application row height"
 
-#: prefs.js:121
+#: prefs.js:128
 msgid "Row side padding"
 msgstr "Row side padding"
 
-#: prefs.js:123
+#: prefs.js:130
 msgid "Icon to text spacing"
 msgstr "Icon to text spacing"
 
-#: prefs.js:125
+#: prefs.js:132
 msgid "Menu icon size"
 msgstr "Menu icon size"
 
-#: prefs.js:127
+#: prefs.js:134
 msgid "Application icon type"
 msgstr "Application icon type"
 
-#: prefs.js:129
+#: prefs.js:136
 msgid "System theme icons"
 msgstr "System theme icons"
 
-#: prefs.js:129
+#: prefs.js:136
 msgid "Symbolic with color fallback"
 msgstr "Symbolic with color fallback"
 
-#: prefs.js:131
+#: prefs.js:138
 msgid "Search field height"
 msgstr "Search field height"
 
-#: prefs.js:133
+#: prefs.js:140
 msgid "Show frequent applications"
 msgstr "Show frequent applications"
 
-#: prefs.js:134
+#: prefs.js:141
 msgid "Add a category populated by GNOME application usage."
 msgstr "Add a category populated by GNOME application usage."
 
-#: prefs.js:136
+#: prefs.js:143
 msgid "Quick answers and commands"
 msgstr "Quick answers and commands"
 
-#: prefs.js:137
+#: prefs.js:144
 msgid "Support = calculations, conversions, > commands, and ! web searches."
 msgstr "Support = calculations, conversions, > commands, and ! web searches."
 
-#: prefs.js:140
+#: prefs.js:147
 msgid "Show running applications"
 msgstr "Show running applications"
 
-#: prefs.js:141
+#: prefs.js:148
 msgid "Include non-pinned running applications."
 msgstr "Include non-pinned running applications."
 
-#: prefs.js:143
+#: prefs.js:150
 msgid "Show window previews"
 msgstr "Show window previews"
 
-#: prefs.js:144
+#: prefs.js:151
 msgid "Display live thumbnails when hovering an application."
 msgstr "Display live thumbnails when hovering an application."
 
-#: prefs.js:146
+#: prefs.js:153
 msgid "Group application windows"
 msgstr "Group application windows"
 
-#: prefs.js:147
+#: prefs.js:154
 msgid "Combine each application into one taskbar icon."
 msgstr "Combine each application into one taskbar icon."
 
-#: prefs.js:149
+#: prefs.js:156
 msgid "Show window titles"
 msgstr "Show window titles"
 
-#: prefs.js:150
+#: prefs.js:157
 msgid "Show titles when application windows are not grouped."
 msgstr "Show titles when application windows are not grouped."
 
-#: prefs.js:152
+#: prefs.js:159
 msgid "Current monitor only"
 msgstr "Current monitor only"
 
-#: prefs.js:153
+#: prefs.js:160
 msgid "Show only windows located on the panel monitor."
 msgstr "Show only windows located on the panel monitor."
 
-#: prefs.js:155
+#: prefs.js:162
 msgid "Taskbars on secondary monitors"
 msgstr "Taskbars on secondary monitors"
 
-#: prefs.js:156
+#: prefs.js:163
 msgid "Add a task-only panel on every non-primary monitor."
 msgstr "Add a task-only panel on every non-primary monitor."
 
-#: prefs.js:158
+#: prefs.js:165
 msgid "Notification badges and progress"
 msgstr "Notification badges and progress"
 
-#: prefs.js:159
+#: prefs.js:166
 msgid "Use Launcher API entries and GNOME notification counts."
 msgstr "Use Launcher API entries and GNOME notification counts."
 
-#: prefs.js:161
+#: prefs.js:168
 msgid "Cycle windows with the scroll wheel"
 msgstr "Cycle windows with the scroll wheel"
 
-#: prefs.js:162
+#: prefs.js:169
 msgid "Scroll over an application icon to select its next window."
 msgstr "Scroll over an application icon to select its next window."
 
-#: prefs.js:164
+#: prefs.js:171
 msgid "Show desktop button"
 msgstr "Show desktop button"
 
-#: prefs.js:165
+#: prefs.js:172
 msgid "Restore the same windows when pressed again."
 msgstr "Restore the same windows when pressed again."
 
-#: prefs.js:167
+#: prefs.js:174
 msgid "Workspace indicator"
 msgstr "Workspace indicator"
 
-#: prefs.js:168
+#: prefs.js:175
 msgid "Click for Overview; scroll to change workspace."
 msgstr "Click for Overview; scroll to change workspace."
 
-#: prefs.js:170
+#: prefs.js:177
 msgid "Applications menu shortcut"
 msgstr "Applications menu shortcut"
 
-#: prefs.js:171
+#: prefs.js:178
 msgid "Example: <Super>Space or <Super><Alt>A. Clear it to disable."
 msgstr "Example: <Super>Space or <Super><Alt>A. Clear it to disable."
 
-#: prefs.js:174
+#: prefs.js:181
 msgid "Show battery percentage"
 msgstr "Show battery percentage"
 
-#: prefs.js:175
+#: prefs.js:182
 msgid "Display the charge percentage beside the battery icon."
 msgstr "Display the charge percentage beside the battery icon."
 
-#: prefs.js:190
+#: prefs.js:197
 msgid "Style preset"
 msgstr "Style preset"
 
-#: prefs.js:191
+#: prefs.js:198
 msgid "Apply a coordinated starting point; every value remains editable."
 msgstr "Apply a coordinated starting point; every value remains editable."
 
-#: prefs.js:194
+#: prefs.js:201
 msgid "Choose"
 msgstr "Choose"
 
-#: prefs.js:255 prefs.js:274
+#: prefs.js:267 prefs.js:286
 msgid "Export settings"
 msgstr "Export settings"
 
-#: prefs.js:259 prefs.js:302
+#: prefs.js:271 prefs.js:314
 msgid "Import settings"
 msgstr "Import settings"
 
-#: prefs.js:263
+#: prefs.js:275
 msgid "Settings profile"
 msgstr "Settings profile"
 
-#: prefs.js:264
+#: prefs.js:276
 msgid "Export all extension options as a portable JSON file."
 msgstr "Export all extension options as a portable JSON file."
 
-#: prefs.js:420
+#: prefs.js:432
 msgid "Distribution icons"
 msgstr "Distribution icons"
 
-#: prefs.js:421
+#: prefs.js:433
 msgid "Choose a ready-made icon from the system theme."
 msgstr "Choose a ready-made icon from the system theme."
 
-#: prefs.js:425
+#: prefs.js:437
 msgid "Zorin OS"
 msgstr "Zorin OS"
 
-#: prefs.js:426
+#: prefs.js:438
 msgid "Zorin symbolic"
 msgstr "Zorin symbolic"
 
-#: prefs.js:427
+#: prefs.js:439
 msgid "Debian"
 msgstr "Debian"
 
-#: prefs.js:428
+#: prefs.js:440
 msgid "Ubuntu"
 msgstr "Ubuntu"
 
-#: prefs.js:526
+#: prefs.js:538
 msgid "Pin selected application"
 msgstr "Pin selected application"
 
-#: prefs.js:530
+#: prefs.js:542
 msgid "Add application"
 msgstr "Add application"
 
-#: prefs.js:531
+#: prefs.js:543
 msgid "The selected system application icon will be used."
 msgstr "The selected system application icon will be used."
 
-#: prefs.js:556
+#: prefs.js:568
 msgid "Move application up"
 msgstr "Move application up"
 
-#: prefs.js:561
+#: prefs.js:573
 msgid "Move application down"
 msgstr "Move application down"
 
-#: prefs.js:579
+#: prefs.js:591
 msgid "Unpin application"
 msgstr "Unpin application"
 
-#: taskbar.js:589
+#: taskbar.js:613
 msgid "Close all windows"
 msgstr "Close all windows"
 
-#: taskbar.js:596
+#: taskbar.js:620
 msgid "Move to"
 msgstr "Move to"
 
-#: taskbar.js:603
+#: taskbar.js:627
 #, javascript-format
 msgid "Monitor %d"
 msgstr "Monitor %d"
 
-#: taskbar.js:612
+#: taskbar.js:636
 #, javascript-format
 msgid "Workspace %d"
 msgstr "Workspace %d"

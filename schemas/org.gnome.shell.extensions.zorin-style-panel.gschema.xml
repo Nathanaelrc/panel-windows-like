@@ -2,6 +2,17 @@
 <schemalist gettext-domain="zorin-style-panel">
   <schema id="org.gnome.shell.extensions.zorin-style-panel"
           path="/org/gnome/shell/extensions/zorin-style-panel/">
+    <key name="panel-position" type="s">
+      <default>'bottom'</default>
+      <choices>
+        <choice value='bottom'/>
+        <choice value='top'/>
+        <choice value='left'/>
+        <choice value='right'/>
+      </choices>
+      <summary>Panel position</summary>
+      <description>Screen edge where the panel is placed.</description>
+    </key>
     <key name="panel-height" type="i">
       <default>48</default>
       <range min="40" max="72"/>
@@ -257,6 +268,11 @@
       <default>false</default>
       <summary>Center taskbar</summary>
       <description>Center application icons in the free panel space.</description>
+    </key>
+    <key name="center-launcher" type="b">
+      <default>false</default>
+      <summary>Center the applications menu button</summary>
+      <description>Place the applications menu button beside centered taskbar icons.</description>
     </key>
     <key name="show-secondary-monitors" type="b">
       <default>false</default>

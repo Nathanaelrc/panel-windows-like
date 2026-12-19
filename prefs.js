@@ -68,6 +68,10 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
 
         panel.add(this._integerRow(
             settings, 'panel-height', _('Panel height'), 40, 72));
+        panel.add(this._comboRow(
+            settings, 'panel-position', _('Panel position'),
+            ['bottom', 'top', 'left', 'right'],
+            [_('Bottom'), _('Top'), _('Left'), _('Right')]));
         panel.add(this._integerRow(
             settings, 'icon-size', _('Application icon size'), 20, 48));
         panel.add(this._integerRow(
@@ -85,6 +89,9 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
         panel.add(this._switchRow(
             settings, 'center-taskbar', _('Center taskbar'),
             _('Center application icons in the available panel space.')));
+        panel.add(this._switchRow(
+            settings, 'center-launcher', _('Center applications menu button'),
+            _('Place the menu button next to the centered application icons.')));
         panel.add(this._switchRow(
             settings, 'panel-floating', _('Floating panel'),
             _('Detach the panel from the monitor edges.')));
@@ -202,27 +209,32 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
         const presets = {
             Zorin: {
                 'panel-height': 48, 'panel-floating': false,
+                'center-launcher': false,
                 'panel-radius': 12, 'panel-margin': 0,
                 'dynamic-transparency': false, 'panel-horizontal-padding': 12,
                 'appearance-mode': 'system',
             },
             Cinnamon: {
                 'panel-height': 44, 'panel-floating': false,
+                'center-launcher': false,
                 'panel-radius': 0, 'show-window-titles': true,
                 'group-windows': false, 'appearance-mode': 'system',
             },
             'Windows 11': {
                 'panel-height': 52, 'panel-floating': false,
-                'center-taskbar': true, 'show-window-titles': false,
+                'center-taskbar': true, 'center-launcher': true,
+                'show-window-titles': false,
                 'group-windows': true, 'appearance-mode': 'system',
             },
             macOS: {
                 'panel-height': 58, 'panel-floating': true, 'panel-margin': 10,
+                'center-launcher': false,
                 'panel-radius': 18, 'center-taskbar': true,
                 'dynamic-transparency': true, 'appearance-mode': 'system',
             },
             Minimal: {
                 'panel-height': 42, 'panel-floating': true, 'panel-margin': 8,
+                'center-launcher': false,
                 'panel-radius': 16, 'dynamic-transparency': true,
                 'show-window-titles': false, 'appearance-mode': 'system',
             },

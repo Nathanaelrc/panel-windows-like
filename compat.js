@@ -1,6 +1,7 @@
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 
 // Shell 45-51 keeps these chrome methods, but their parameter set is internal.
 // Recheck LayoutManager.trackChrome() in Looking Glass/source after Shell updates.
@@ -43,6 +44,58 @@ export function getScaleFactor() {
 
 export function snap(value) {
     return Math.round(value);
+}
+
+// BoxPointer animates translation_y itself. Adjust its allocation instead so
+// the normal open/close animation never overwrites the panel alignment.
+// _reposition is internal; verify its signature on each supported Shell.
+export function offsetBoxPointer(pointer) {
+    if (typeof pointer?._reposition !== 'function')
+        return null;
+
+    const original = pointer._reposition;
+    const originalClose = pointer.close;
+    let offsetX = 0;
+    let offsetY = 0;
+    const reposition = function (box) {
+        original.call(this, box);
+        box.set_origin(box.x1 + offsetX, box.y1 + offsetY);
+    };
+    pointer._reposition = reposition;
+    const close = function (animate, onComplete) {
+        return originalClose.call(
+            this, animate & ~BoxPointer.PopupAnimation.SLIDE, onComplete);
+    };
+    pointer.close = close;
+    return {
+        adjust(dx, dy) {
+            offsetX += dx;
+            offsetY += dy;
+            pointer.queue_relayout();
+        },
+        reset() {
+            offsetX = 0;
+            offsetY = 0;
+            pointer.queue_relayout();
+        },
+        restore() {
+            if (pointer._reposition === reposition) {
+                pointer._reposition = original;
+                pointer.queue_relayout();
+            }
+            if (pointer.close === close)
+                pointer.close = originalClose;
+        },
+    };
+}
+
+export function panelSide(settings) {
+    return {
+        bottom: St.Side.BOTTOM,
+        top: St.Side.TOP,
+        left: St.Side.LEFT,
+        right: St.Side.RIGHT,
+    }[settings.get_string('panel-position')];
 }
 
 export function setChromeStruts(actor, enabled) {

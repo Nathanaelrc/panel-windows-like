@@ -13,6 +13,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {getAccent, getDesktopSettings} from './appearance.js';
+import {panelSide} from './compat.js';
 import {WindowPreviewManager} from './windowPreview.js';
 
 const QUEUE_DELAY = 60;
@@ -245,10 +246,16 @@ export class TaskbarManager {
             }
         }
 
+        const iconColumn = new St.BoxLayout({
+            vertical: true,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        iconColumn.add_child(iconWrap);
+
         const indicators = new St.BoxLayout({
             style_class: 'zorin-task-indicators',
             x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.END,
         });
         const count = Math.min(windows.length, 3);
         for (let i = 0; i < count; i++) {
@@ -262,13 +269,13 @@ export class TaskbarManager {
                     `background-color: ${getAccent(this._settings)};`;
             }
         }
-        iconWrap.add_child(indicators);
+        iconColumn.add_child(indicators);
 
         const content = new St.BoxLayout({
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        content.add_child(iconWrap);
+        content.add_child(iconColumn);
         if (!this._settings.get_boolean('group-windows') &&
             this._settings.get_boolean('show-window-titles') &&
             windows.length === 1) {
@@ -445,7 +452,10 @@ export class TaskbarManager {
                     button.get_parent()?.set_child_above_sibling(button, null);
                 }
                 if (state.dragging) {
-                    button.translation_x = x - state.startX;
+                    const vertical = ['left', 'right'].includes(
+                        this._settings.get_string('panel-position'));
+                    button.translation_x = vertical ? 0 : x - state.startX;
+                    button.translation_y = vertical ? y - state.startY : 0;
                     return Clutter.EVENT_STOP;
                 }
             } else if (type === Clutter.EventType.BUTTON_RELEASE) {
@@ -467,15 +477,19 @@ export class TaskbarManager {
         this._dragState = null;
         global.stage.disconnect(state.id);
         const {button} = state;
+        const vertical = ['left', 'right'].includes(
+            this._settings.get_string('panel-position'));
         const container = this._container;
         const siblings = container.get_children().filter(child =>
             child !== button && child._zorinFavorite === button._zorinFavorite);
         const center = actor => {
-            const [x] = actor.get_transformed_position();
-            return x + actor.get_transformed_size()[0] / 2;
+            const axis = vertical ? 1 : 0;
+            return actor.get_transformed_position()[axis] +
+                actor.get_transformed_size()[axis] / 2;
         };
         const draggedCenter = button.get_stage() ? center(button) : 0;
         button.translation_x = 0;
+        button.translation_y = 0;
         button.opacity = 255;
 
         if (apply && button.get_stage()) {
@@ -515,6 +529,7 @@ export class TaskbarManager {
         global.stage.disconnect(state.id);
         if (state.button.get_stage()) {
             state.button.translation_x = 0;
+            state.button.translation_y = 0;
             state.button.opacity = 255;
         }
     }
@@ -575,7 +590,7 @@ export class TaskbarManager {
     }
 
     _openAppMenu(app, windows, button) {
-        const menu = new AppMenu(button, St.Side.BOTTOM, {
+        const menu = new AppMenu(button, panelSide(this._settings), {
             favoritesSection: true,
             showSingleWindows: true,
         });

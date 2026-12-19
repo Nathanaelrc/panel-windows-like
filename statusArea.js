@@ -4,6 +4,7 @@ import Clutter from 'gi://Clutter';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getPalette, isDarkColor} from './appearance.js';
+import {offsetBoxPointer, panelSide} from './compat.js';
 
 // These boxes belong to Panel's internal layout. Reparenting existing actors
 // preserves extension indicators and their menus; verify box names in Shell 45-51.
@@ -23,6 +24,7 @@ export class StatusAreaManager {
     enable() {
         this._menuSides = [];
         this._leftVisible = Main.panel._leftBox.visible;
+        this._rightVertical = Main.panel._rightBox.vertical;
         for (const actor of [Main.panel._rightBox]) {
             const parent = actor.get_parent();
             if (!parent)
@@ -66,6 +68,7 @@ export class StatusAreaManager {
         Main.panel._rightBox.y_expand = true;
         Main.panel._rightBox.y_align = Clutter.ActorAlign.CENTER;
         Main.panel._rightBox?.show();
+        this.updatePosition();
         this._watchMenus();
         this._menuWatchId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT_IDLE, 500, () => {
@@ -106,6 +109,7 @@ export class StatusAreaManager {
         this._menuFixes.clear();
         for (const state of this._menuStates.values()) {
             const actor = state.actor;
+            state.offset?.restore();
             actor.translation_y = state.translationY;
             actor.reactive = state.reactive;
             for (const name of ['zorin-bottom-popup', 'zorin-popup-light', 'zorin-popup-dark']) {
@@ -131,6 +135,7 @@ export class StatusAreaManager {
         }
         this._clockContainer?.destroy();
         this._clockContainer = null;
+        Main.panel._rightBox.vertical = this._rightVertical;
         this._moved = [];
         if (this._leftVisible !== undefined) {
             Main.panel._leftBox.visible = this._leftVisible;
@@ -165,12 +170,16 @@ export class StatusAreaManager {
 
             const pointer = menu._boxPointer;
             if (pointer) {
+                const state = this._menuStates.get(menu);
+                state.offset = offsetBoxPointer(pointer);
+                if (!state.offset)
+                    console.warn('Zorin Style Panel: unsupported popup positioning API');
                 this._menuSides.push({
                     pointer,
                     side: pointer._userArrowSide,
                 });
-                pointer._userArrowSide = St.Side.BOTTOM;
-                pointer.updateArrowSide(St.Side.BOTTOM);
+                pointer._userArrowSide = panelSide(this._settings);
+                pointer.updateArrowSide(pointer._userArrowSide);
                 const allocationId = pointer.connect(
                     'notify::allocation', () => {
                         if (menu.isOpen)
@@ -202,11 +211,8 @@ export class StatusAreaManager {
             const id = menu.connect('open-state-changed', (_menu, isOpen) => {
                 if (isOpen) {
                     menu.actor.reactive = true;
-                    menu.actor.translation_y = 0;
                     this._syncPopupTheme(menu);
                     this._keepAbovePanel(menu);
-                } else if (menu.actor) {
-                    menu.actor.translation_y = 0;
                 }
             });
             this._menuConnections.push([menu, id]);
@@ -246,19 +252,56 @@ export class StatusAreaManager {
         const actor = menu.box ?? menu._boxPointer ?? menu.actor;
         if (!actor?.get_stage())
             return;
-        const [, y] = actor.get_transformed_position();
-        const [, height] = actor.get_transformed_size();
-        if (!Number.isFinite(y) || !Number.isFinite(height))
+        const [x, y] = actor.get_transformed_position();
+        const [width, height] = actor.get_transformed_size();
+        if (![x, y, width, height].every(Number.isFinite))
             return;
         const pointer = menu._boxPointer;
         if (pointer) {
-            pointer._userArrowSide = St.Side.BOTTOM;
-            pointer.updateArrowSide(St.Side.BOTTOM);
+            pointer._userArrowSide = panelSide(this._settings);
+            pointer.updateArrowSide(pointer._userArrowSide);
         }
-        const desiredTranslation =
-            (this._panel.y - 8) - (y + height - menu.actor.translation_y);
-        menu.actor.translation_y = Math.round(desiredTranslation);
-        menu.actor.queue_relayout();
+        const offset = this._menuStates.get(menu)?.offset;
+        if (!offset)
+            return;
+        const [panelX, panelY] = this._panel.get_transformed_position();
+        const [panelWidth, panelHeight] = this._panel.get_transformed_size();
+        const baseX = x - menu.actor.translation_x;
+        const baseY = y - menu.actor.translation_y;
+        const position = this._settings.get_string('panel-position');
+        let dx = 0;
+        let dy = 0;
+        if (position === 'top')
+            dy = panelY + panelHeight + 8 - baseY;
+        else if (position === 'left')
+            dx = panelX + panelWidth + 8 - baseX;
+        else if (position === 'right')
+            dx = panelX - 8 - (baseX + width);
+        else
+            dy = panelY - 8 - (baseY + height);
+        dx = Math.round(dx);
+        dy = Math.round(dy);
+        if (dx || dy)
+            offset.adjust(dx, dy);
+    }
+
+    updatePosition() {
+        const position = this._settings.get_string('panel-position');
+        const vertical = position === 'left' || position === 'right';
+        Main.panel._rightBox.vertical = vertical;
+        if (this._clockContainer)
+            this._clockContainer.x_align = vertical
+                ? Clutter.ActorAlign.CENTER
+                : Clutter.ActorAlign.END;
+        for (const [menu, state] of this._menuStates) {
+            if (menu.isOpen)
+                menu.close(0);
+            state.offset?.reset();
+            if (menu._boxPointer) {
+                menu._boxPointer._userArrowSide = panelSide(this._settings);
+                menu._boxPointer.updateArrowSide(menu._boxPointer._userArrowSide);
+            }
+        }
     }
 
     _syncPopupTheme(changedMenu = null) {

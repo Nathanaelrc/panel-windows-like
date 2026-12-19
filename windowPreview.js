@@ -166,21 +166,34 @@ export class WindowPreviewManager {
     }
 
     _position(sourceActor) {
+        if (!sourceActor)
+            return;
         const [sourceX, sourceY] = sourceActor.get_transformed_position();
         const monitor = Main.layoutManager.monitors.find(monitor =>
             sourceX >= monitor.x && sourceX < monitor.x + monitor.width &&
             sourceY >= monitor.y && sourceY < monitor.y + monitor.height) ??
             Main.layoutManager.primaryMonitor;
-        if (!monitor || !sourceActor)
+        if (!monitor)
             return;
 
         const [, width] = this._actor.get_preferred_width(-1);
         const [, height] = this._actor.get_preferred_height(width);
-        const sourceWidth = sourceActor.get_transformed_size()[0];
-        const x = Math.max(monitor.x + 8, Math.min(
-            snap(sourceX + sourceWidth / 2 - width / 2),
-            monitor.x + monitor.width - width - 8));
-        const y = snap(this._panel.y - height - 8);
+        const [sourceWidth, sourceHeight] = sourceActor.get_transformed_size();
+        const position = this._settings.get_string('panel-position');
+        let x = snap(sourceX + sourceWidth / 2 - width / 2);
+        let y = snap(this._panel.y - height - 8);
+        if (position === 'top')
+            y = this._panel.y + this._panel.height + 8;
+        else if (position === 'left' || position === 'right') {
+            x = position === 'left'
+                ? this._panel.x + this._panel.width + 8
+                : this._panel.x - width - 8;
+            y = snap(sourceY + sourceHeight / 2 - height / 2);
+        }
+        x = Math.max(monitor.x + 8,
+            Math.min(x, monitor.x + monitor.width - width - 8));
+        y = Math.max(monitor.y + 8,
+            Math.min(y, monitor.y + monitor.height - height - 8));
         this._actor.set_position(x, y);
     }
 }

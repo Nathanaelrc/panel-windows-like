@@ -1,10 +1,15 @@
-# Zorin Style Panel
+# Panel Windows Like
 
 A modern bottom taskbar and applications menu for GNOME Shell 45–51.
+
+The existing extension UUID and settings schema retain their original names
+for compatibility with existing installations and preferences.
 
 ## Features
 
 - Primary monitor panel with a real strut and optional floating style
+- Select the bottom, top, left, or right screen edge in Preferences
+- Optional Windows 11-style centered menu button and taskbar
 - Compact taskbar on secondary monitors
 - Live window thumbnails, badges, progress, grouped or individual windows
 - Drag and drop favorites, context actions, window scrolling, move to monitor/workspace

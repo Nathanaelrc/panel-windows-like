@@ -56,10 +56,11 @@ export class PanelManager {
             this._panel, this._settings);
         this._launcher.connect('clicked', () => this._applicationsMenu.toggle());
         this._panel.add_child(this._launcher);
-        this._panel.add_child(new St.Widget({
+        this._separator = new St.Widget({
             style_class: 'zorin-panel-separator',
             y_align: Clutter.ActorAlign.CENTER,
-        }));
+        });
+        this._panel.add_child(this._separator);
 
         this._taskLeading = new St.Widget({x_expand: true, visible: false});
         this._panel.add_child(this._taskLeading);
@@ -123,6 +124,20 @@ export class PanelManager {
         }
         this._connect(this._settings, 'changed::center-taskbar',
             () => this._updateSpacing());
+        this._connect(this._settings, 'changed::center-launcher',
+            () => this._updateSpacing());
+        this._connect(this._settings, 'changed::panel-position', () => {
+            this._applicationsMenu.close();
+            this._setHidden(false);
+            this._panel.remove_all_transitions();
+            this._panel.translation_x = 0;
+            this._panel.translation_y = 0;
+            this._updateSpacing();
+            this._updateGeometry();
+            this._statusArea?.updatePosition();
+            this._syncSecondaryPanels();
+            this._queueWindowCheck();
+        });
         this._connect(this._settings, 'changed::show-secondary-monitors',
             () => this._syncSecondaryPanels());
         this._connect(this._settings, 'changed::panel-autohide',
@@ -271,15 +286,15 @@ export class PanelManager {
                 name: `zorin-style-panel-monitor-${monitor.index}`,
                 style_class: 'zorin-style-panel zorin-secondary-panel',
                 reactive: true,
+                vertical: ['left', 'right'].includes(
+                    this._settings.get_string('panel-position')),
             });
             applyTheme(panel, this._settings);
             const taskbar = new TaskbarManager(
                 panel, panel, this._settings, monitor.index);
-            const height = snap(
-                this._settings.get_int('panel-height') * getScaleFactor());
-            panel.set_position(monitor.x,
-                monitor.y + monitor.height - height);
-            panel.set_size(monitor.width, height);
+            const rect = this._panelRect(monitor, false);
+            panel.set_position(rect.x, rect.y);
+            panel.set_size(rect.width, rect.height);
             addPanelChrome(panel);
             taskbar.enable();
             this._secondaryPanels.push({panel, taskbar, monitor});
@@ -332,10 +347,12 @@ export class PanelManager {
 
         let hide = false;
         if (this._settings.get_boolean('panel-autohide') && monitor) {
-            const top = this._panel.y;
+            const [px, py] = this._panel.get_position();
+            const [pw, ph] = this._panel.get_size();
             const overlaps = windows.some(window => {
                 const rect = window.get_frame_rect();
-                return rect.y + rect.height > top;
+                return rect.x < px + pw && rect.x + rect.width > px &&
+                    rect.y < py + ph && rect.y + rect.height > py;
             });
             const busy = this._panel.hover ||
                 this._applicationsMenu?._isOpen ||
@@ -346,20 +363,28 @@ export class PanelManager {
     }
 
     _setHidden(hidden) {
-        if (hidden === this._hidden && this._panel.translation_y === (hidden ? this._hiddenOffset() : 0))
+        const [x, y] = hidden ? this._hiddenOffset() : [0, 0];
+        if (hidden === this._hidden &&
+            this._panel.translation_x === x && this._panel.translation_y === y)
             return;
         this._hidden = hidden;
         this._panel.ease({
-            translation_y: hidden ? this._hiddenOffset() : 0,
+            translation_x: x,
+            translation_y: y,
             duration: 180,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
     }
 
     _hiddenOffset() {
-        const bottom = Main.layoutManager.primaryMonitor.y +
-            Main.layoutManager.primaryMonitor.height;
-        return snap(bottom - this._panel.y - 2 * getScaleFactor());
+        const monitor = Main.layoutManager.primaryMonitor;
+        const peek = 2 * getScaleFactor();
+        switch (this._settings.get_string('panel-position')) {
+        case 'top': return [0, snap(monitor.y - this._panel.y - this._panel.height + peek)];
+        case 'left': return [snap(monitor.x - this._panel.x - this._panel.width + peek), 0];
+        case 'right': return [snap(monitor.x + monitor.width - this._panel.x - peek), 0];
+        default: return [0, snap(monitor.y + monitor.height - this._panel.y - peek)];
+        }
     }
 
     _connect(object, signal, callback) {
@@ -374,19 +399,44 @@ export class PanelManager {
             return;
         }
 
+        const rect = this._panelRect(monitor, this._settings.get_boolean('panel-floating'));
+        const strut = this._panelRect(monitor, false, rect.margin);
+        this._panel.set_position(rect.x, rect.y);
+        this._panel.set_size(rect.width, rect.height);
+        this._strut.set_position(strut.x, strut.y);
+        this._strut.set_size(strut.width, strut.height);
+        if (this._hidden) {
+            const [x, y] = this._hiddenOffset();
+            this._panel.translation_x = x;
+            this._panel.translation_y = y;
+        }
+    }
+
+    _panelRect(monitor, floating, strutMargin = 0) {
         const scale = getScaleFactor();
-        const margin = snap((this._settings.get_boolean('panel-floating')
-            ? this._settings.get_int('panel-margin')
-            : 0) * scale);
-        const height = snap(this._settings.get_int('panel-height') * scale);
-        this._panel.set_position(
-            snap(monitor.x + margin),
-            snap(monitor.y + monitor.height - height - margin));
-        this._panel.set_size(snap(monitor.width - 2 * margin), height);
-        this._strut.set_position(snap(monitor.x), snap(monitor.y + monitor.height - height - margin));
-        this._strut.set_size(snap(monitor.width), height + margin);
-        if (this._hidden)
-            this._panel.translation_y = this._hiddenOffset();
+        const margin = floating ? snap(this._settings.get_int('panel-margin') * scale) : 0;
+        const position = this._settings.get_string('panel-position');
+        const vertical = position === 'left' || position === 'right';
+        const thickness = snap((vertical ? 160 : this._settings.get_int('panel-height')) * scale);
+        const reserved = thickness + strutMargin;
+        if (vertical) {
+            return {
+                x: snap(position === 'left' ? monitor.x + margin :
+                    monitor.x + monitor.width - thickness - margin - strutMargin),
+                y: snap(monitor.y + margin),
+                width: reserved,
+                height: snap(monitor.height - 2 * margin),
+                margin,
+            };
+        }
+        return {
+            x: snap(monitor.x + margin),
+            y: snap(position === 'top' ? monitor.y + margin :
+                monitor.y + monitor.height - thickness - margin - strutMargin),
+            width: snap(monitor.width - 2 * margin),
+            height: reserved,
+            margin,
+        };
     }
 
     _updateSpacing() {
@@ -398,7 +448,31 @@ export class PanelManager {
         this._taskContainer.style =
             `spacing: ${this._settings.get_int('task-spacing')}px;`;
         const centered = this._settings.get_boolean('center-taskbar');
-        this._taskContainer.x_expand = !centered;
+        const vertical = ['left', 'right'].includes(
+            this._settings.get_string('panel-position'));
+        this._panel.vertical = vertical;
+        this._taskContainer.vertical = vertical;
+        this._statusContainer.vertical = vertical;
+        if (vertical)
+            this._panel.add_style_class_name('zorin-panel-vertical');
+        else
+            this._panel.remove_style_class_name('zorin-panel-vertical');
+        const centerLauncher = centered &&
+            this._settings.get_boolean('center-launcher');
+        this._panel.set_child_at_index(this._taskLeading, centerLauncher ? 0 : 2);
+        this._panel.set_child_at_index(this._launcher, centerLauncher ? 1 : 0);
+        this._panel.set_child_at_index(this._separator, centerLauncher ? 2 : 1);
+        this._separator.visible = !centerLauncher;
+        this._taskContainer.x_expand = !vertical && !centered;
+        this._taskContainer.y_expand = vertical && !centered;
+        this._taskContainer.x_align = vertical
+            ? Clutter.ActorAlign.CENTER
+            : Clutter.ActorAlign.START;
+        this._taskLeading.x_expand = !vertical;
+        this._taskLeading.y_expand = vertical;
+        this._taskTrailing.x_expand = !vertical;
+        this._taskTrailing.y_expand = vertical;
+        this._statusContainer.y_expand = !vertical;
         this._taskLeading.visible = centered;
         this._taskTrailing.visible = centered;
         this._taskContainer.translation_x = 0;

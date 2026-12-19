@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -221,6 +222,10 @@ export class ApplicationsMenuManager {
 
     destroy() {
         this.close();
+        if (this._systemSearch) {
+            this._systemSearch.setTerms([]);
+            this._searchAlive = false;
+        }
         if (this._searchCloseId) {
             GLib.source_remove(this._searchCloseId);
             this._searchCloseId = 0;
@@ -474,14 +479,30 @@ export class ApplicationsMenuManager {
         });
         this._systemSearch = new Search.SearchResultsView();
         this._systemSearch.add_style_class_name('zorin-system-search');
+        // Shell providers can complete after the view is destroyed. Guard its
+        // internal completion hook; verify this API on Shell upgrades.
+        this._searchAlive = true;
+        const updateResults = this._systemSearch._updateResults;
+        if (typeof updateResults === 'function') {
+            this._systemSearch._updateResults = (...args) => {
+                if (this._searchAlive)
+                    updateResults.call(this._systemSearch, ...args);
+            };
+        }
         const appProvider = this._systemSearch._providers.find(
             provider => provider.id === 'applications');
         if (appProvider?.createResultObject) {
             const createResult = appProvider.createResultObject.bind(appProvider);
             appProvider.createResultObject = meta => {
                 const result = createResult(meta);
-                if (result.icon?._setSizeManually)
+                if (result.icon?._setSizeManually) {
                     result.icon.setIconSize(32);
+                    const label = result.icon.label;
+                    if (label) {
+                        label.clutter_text.line_wrap = true;
+                        label.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+                    }
+                }
                 return result;
             };
         }
@@ -504,6 +525,21 @@ export class ApplicationsMenuManager {
             const container = display._grid ?? display._content;
             if (!container)
                 return;
+            // Shell centers its application grid for the full-screen Overview;
+            // align it with the other providers inside this smaller menu.
+            if (display._grid?.get_parent()) {
+                const grid = display._grid;
+                const holder = grid.get_parent();
+                const resultBin = display._resultDisplayBin;
+                if (holder instanceof St.Bin && resultBin instanceof St.Bin &&
+                    resultBin.get_child() === holder) {
+                    holder.set_child(null);
+                    const row = new St.BoxLayout({x_expand: true});
+                    row.add_child(grid);
+                    resultBin.set_child(row);
+                    holder.destroy();
+                }
+            }
             watchButton(display.providerInfo);
             container.connect('child-added', (_container, child) => watchButton(child));
             for (const child of container.get_children())
@@ -919,17 +955,39 @@ export class ApplicationsMenuManager {
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
             return;
+        const position = this._settings.get_string('panel-position');
+        const vertical = position === 'left' || position === 'right';
+        const gap = this._settings.get_int('menu-bottom-gap');
         const width = Math.min(
-            this._settings.get_int('menu-width'), monitor.width - 24);
+            this._settings.get_int('menu-width'),
+            monitor.width - (vertical ? this._panel.width : 0) - 24);
         const height = Math.min(
             this._settings.get_int('menu-height'),
-            monitor.height - this._panel.height - 32);
+            monitor.height - (vertical ? 0 : this._panel.height) - 32);
         this._actor.set_size(width, height);
         this._updateColumnWidths(width);
-        this._actor.set_position(
-            monitor.x + this._settings.get_int('menu-left-margin'),
-            this._panel.y - height -
-                this._settings.get_int('menu-bottom-gap'));
+        let x = monitor.x + this._settings.get_int('menu-left-margin');
+        if (this._settings.get_boolean('center-taskbar') &&
+            this._settings.get_boolean('center-launcher')) {
+            const launcher = this._panel.get_children()
+                .find(child => child.has_style_class_name('zorin-show-apps'));
+            if (launcher?.get_stage()) {
+                const [launcherX] = launcher.get_transformed_position();
+                x = Math.max(monitor.x, Math.min(
+                    launcherX, monitor.x + monitor.width - width));
+            }
+        }
+        let y = this._panel.y - height - gap;
+        if (position === 'top')
+            y = this._panel.y + this._panel.height + gap;
+        else if (position === 'left') {
+            x = this._panel.x + this._panel.width + gap;
+            y = monitor.y + 12;
+        } else if (position === 'right') {
+            x = this._panel.x - width - gap;
+            y = monitor.y + 12;
+        }
+        this._actor.set_position(x, y);
         this._overlay.set_position(0, 0);
         this._overlay.set_size(global.stage.width, global.stage.height);
     }
