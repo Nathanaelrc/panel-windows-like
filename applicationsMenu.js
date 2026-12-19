@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
@@ -6,12 +7,15 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Search from 'resource:///org/gnome/shell/ui/search.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
-import {applyTheme} from './appearance.js';
-import {boxLayoutProps, setScrollChild} from './compat.js';
+import {applyTheme, getAccent, isDarkColor, withAlpha} from './appearance.js';
+import {
+    boxLayoutProps, closeContextMenu, getScaleFactor, openContextMenu, setScrollChild,
+} from './compat.js';
 import {parseQuickAction} from './quickActions.js';
 
 const N_ = x => x;
@@ -83,6 +87,7 @@ export class ApplicationsMenuManager {
             'panel-text-color',
             'panel-border-color',
             'panel-accent-color',
+            'use-system-accent',
             'menu-width',
             'menu-height',
             'menu-radius',
@@ -109,11 +114,24 @@ export class ApplicationsMenuManager {
         }
     }
 
-    toggle() {
+    toggle(panel = this._panel) {
+        if (this._isOpen && this._panel === panel) {
+            this.close();
+            return;
+        }
         if (this._isOpen)
             this.close();
-        else
-            this.open();
+        this._panel = panel;
+        this.open();
+    }
+
+    showAllApplications(panel = this._panel) {
+        this._panel = panel;
+        this.open();
+        this._search.set_text('');
+        this._selectedCategory = CATEGORY_DEFINITIONS[2];
+        this._syncCategoryStyles();
+        this._refreshApplications();
     }
 
     prepare() {
@@ -155,7 +173,6 @@ export class ApplicationsMenuManager {
             reactive: true,
             can_focus: true,
         });
-        this._actor.connect('button-press-event', () => Clutter.EVENT_STOP);
         this._actor.connect('key-press-event', (_actor, event) => {
             const state = event.get_state();
             const symbol = event.get_key_symbol();
@@ -222,6 +239,7 @@ export class ApplicationsMenuManager {
     }
 
     close() {
+        this._destroyAppContextMenu();
         if (this._revealId) {
             GLib.source_remove(this._revealId);
             this._revealId = 0;
@@ -283,9 +301,28 @@ export class ApplicationsMenuManager {
     }
 
     updateTheme() {
-        if (this._actor)
-            applyTheme(this._actor, this._settings,
-                `border-radius: ${this._settings.get_int('menu-radius')}px;`);
+        if (!this._actor)
+            return;
+        const palette = applyTheme(this._actor, this._settings,
+            `border-radius: ${this._settings.get_int('menu-radius')}px;`);
+        this._actor.style += ` background-color: ${withAlpha(palette.background, 1)};`;
+        const accent = getAccent(this._settings);
+        if (this._searchBox) {
+            this._searchBox.style =
+                `min-height: ${this._settings.get_int('menu-search-height')}px; ` +
+                `border-color: ${accent};`;
+        }
+        if (this._quickIcon)
+            this._quickIcon.style = `color: ${accent};`;
+        const [parsed, color] = (Clutter.Color ?? Cogl.Color).from_string(accent);
+        if (this._search && parsed) {
+            this._search.style = `selection-background-color: ${withAlpha(accent, 1)}; ` +
+                `selected-color: ${isDarkColor(color) ? '#ffffff' : '#000000'};`;
+        }
+        for (const button of [...this._sidebarButtons ?? [],
+            ...this._appList?.get_children() ?? []])
+            this._updateRowHighlight(button);
+        this._syncCategoryStyles();
     }
 
     updateLayout() {
@@ -318,8 +355,7 @@ export class ApplicationsMenuManager {
         this._appList.style =
             `spacing: ${this._settings.get_int('menu-item-spacing')}px;`;
         this._updateColumnWidths();
-        this._searchBox.style =
-            `min-height: ${this._settings.get_int('menu-search-height')}px;`;
+        this._syncCategoryStyles();
         this._position();
     }
 
@@ -345,7 +381,9 @@ export class ApplicationsMenuManager {
         userBox.add_child(new St.Label({
             text: userName,
             y_align: Clutter.ActorAlign.CENTER,
+            x_expand: true,
         }));
+        userBox.get_last_child().clutter_text.ellipsize = Pango.EllipsizeMode.END;
         user.child = userBox;
         user.connect('clicked', () => this._openApp(
             'gnome-user-accounts-panel.desktop'));
@@ -394,7 +432,6 @@ export class ApplicationsMenuManager {
             sidebar.add_child(this._sidebarItem(
                 label, icon, () => this._openFolder(path)));
 
-        sidebar.add_child(new St.Widget({y_expand: true}));
         sidebar.add_child(new St.Widget({style_class: 'zorin-menu-divider'}));
         sidebar.add_child(this._sidebarItem(
             _('Software'), 'system-software-install-symbolic',
@@ -412,6 +449,7 @@ export class ApplicationsMenuManager {
                 : 'zorin-app-menu-sidebar-item',
             can_focus: true,
             x_expand: true,
+            accessible_name: label,
         });
         const box = new St.BoxLayout({
             x_expand: true,
@@ -435,10 +473,12 @@ export class ApplicationsMenuManager {
             y_align: Clutter.ActorAlign.CENTER,
         }));
         button.child = box;
+        box.get_last_child().clutter_text.ellipsize = Pango.EllipsizeMode.END;
         button.y_expand = false;
         button._rowBox = box;
         button._rowIconBin = iconBin;
         this._styleRow(button);
+        this._watchRowHighlight(button);
         button.connect('clicked', callback);
         if (!this._sidebarButtons)
             this._sidebarButtons = [];
@@ -481,10 +521,31 @@ export class ApplicationsMenuManager {
 
     _syncCategoryStyles() {
         for (const button of this._categoryButtons ?? []) {
-            if (button._category === this._selectedCategory[1])
+            if (button._category === this._selectedCategory[1]) {
                 button.add_style_pseudo_class('checked');
-            else
+            } else {
                 button.remove_style_pseudo_class('checked');
+            }
+            this._updateRowHighlight(button);
+        }
+    }
+
+    _watchRowHighlight(button) {
+        button.connect('notify::hover', () => this._updateRowHighlight(button));
+        button.connect('key-focus-in', () => this._updateRowHighlight(button));
+        button.connect('key-focus-out', () => this._updateRowHighlight(button));
+    }
+
+    _updateRowHighlight(button) {
+        if (!(button instanceof St.Button) || !button._baseRowStyle)
+            return;
+        const selected = button.has_style_pseudo_class('checked');
+        const highlighted = selected || button.hover || button.has_key_focus();
+        const accent = getAccent(this._settings);
+        button.style = button._baseRowStyle;
+        if (highlighted) {
+            button.style += `background-color: ${withAlpha(accent, selected ? 0.24 : 0.18)}; ` +
+                `box-shadow: inset 3px 0 0 ${accent};`;
         }
     }
 
@@ -850,6 +911,7 @@ export class ApplicationsMenuManager {
         button._rowBox = box;
         button._rowIconBin = iconBin;
         this._styleRow(button);
+        this._watchRowHighlight(button);
         button.connect('clicked', () => {
             this.close();
             const app = Shell.AppSystem.get_default()
@@ -862,14 +924,16 @@ export class ApplicationsMenuManager {
         button.connect('button-press-event', (_actor, event) => {
             if (event.get_button() !== Clutter.BUTTON_SECONDARY)
                 return Clutter.EVENT_PROPAGATE;
-            this._toggleFavorite(appInfo);
+            this._openAppContextMenu(button, appInfo, event);
             return Clutter.EVENT_STOP;
         });
         return button;
     }
 
     _styleRow(button) {
-        const rowHeight = this._settings.get_int('menu-item-height');
+        const rowHeight = button._isAppItem
+            ? this._settings.get_int('menu-item-height')
+            : Math.min(38, this._settings.get_int('menu-item-height'));
         button.style =
             `min-height: ${rowHeight}px; ` +
             `max-height: ${rowHeight}px; ` +
@@ -902,6 +966,36 @@ export class ApplicationsMenuManager {
             if (icon)
                 icon.icon_size = iconSize;
         }
+        button._baseRowStyle = button.style;
+        this._updateRowHighlight(button);
+    }
+
+    _openAppContextMenu(button, appInfo, event) {
+        this._destroyAppContextMenu();
+        const menu = new PopupMenu.PopupMenu(button, 0.5, St.Side.LEFT);
+        const pinned = global.settings.get_strv('favorite-apps').includes(appInfo.get_id());
+        menu.addAction(pinned ? _('Remove from panel') : _('Add to panel'),
+            () => this._toggleFavorite(appInfo));
+        Main.layoutManager.uiGroup.add_child(menu.actor);
+        menu.actor.hide();
+        const manager = new PopupMenu.PopupMenuManager(button);
+        manager.addMenu(menu);
+        this._appContextMenu = {menu, manager};
+        button.connect('destroy', () => {
+            if (this._appContextMenu?.menu === menu)
+                this._destroyAppContextMenu();
+        });
+        openContextMenu(menu, manager, event);
+    }
+
+    _destroyAppContextMenu() {
+        if (!this._appContextMenu)
+            return;
+        const {menu, manager} = this._appContextMenu;
+        this._appContextMenu = null;
+        closeContextMenu(menu);
+        manager.removeMenu(menu);
+        menu.destroy();
     }
 
     _createApplicationIcon(appInfo) {
@@ -954,10 +1048,6 @@ export class ApplicationsMenuManager {
             ...boxLayoutProps(true),
             x_expand: true,
         });
-        section.add_child(new St.Label({
-            text: _('Power'),
-            style_class: 'zorin-power-heading',
-        }));
         const row = new St.BoxLayout({style_class: 'zorin-power-row', x_expand: true});
         section.add_child(row);
         this._systemActions = SystemActions.getDefault();
@@ -981,14 +1071,13 @@ export class ApplicationsMenuManager {
                 track_hover: true,
             });
             const content = new St.BoxLayout({
-                ...boxLayoutProps(true),
                 style_class: 'zorin-power-button-content',
                 x_align: Clutter.ActorAlign.CENTER,
                 y_align: Clutter.ActorAlign.CENTER,
             });
             content.add_child(new St.Icon({
                 icon_name: icon,
-                icon_size: 22,
+                icon_size: 16,
                 x_align: Clutter.ActorAlign.CENTER,
             }));
             content.add_child(new St.Label({
@@ -1038,21 +1127,22 @@ export class ApplicationsMenuManager {
     _position() {
         if (!this._actor)
             return;
-        const monitor = Main.layoutManager.primaryMonitor;
+        const monitor = Main.layoutManager.findMonitorForActor(this._panel);
         if (!monitor)
             return;
         const position = this._settings.get_string('panel-position');
         const vertical = position === 'left' || position === 'right';
-        const gap = this._settings.get_int('menu-bottom-gap');
+        const scale = getScaleFactor();
+        const gap = this._settings.get_int('menu-bottom-gap') * scale;
         const width = Math.min(
-            this._settings.get_int('menu-width'),
-            monitor.width - (vertical ? this._panel.width : 0) - 24);
+            this._settings.get_int('menu-width') * scale,
+            monitor.width - (vertical ? this._panel.width : 0) - 24 * scale);
         const height = Math.min(
-            this._settings.get_int('menu-height'),
-            monitor.height - (vertical ? 0 : this._panel.height) - 32);
+            this._settings.get_int('menu-height') * scale,
+            monitor.height - (vertical ? 0 : this._panel.height) - 32 * scale);
         this._actor.set_size(width, height);
-        this._updateColumnWidths(width);
-        let x = monitor.x + this._settings.get_int('menu-left-margin');
+        this._updateColumnWidths(width / scale);
+        let x = monitor.x + this._settings.get_int('menu-left-margin') * scale;
         if (this._settings.get_boolean('center-taskbar') &&
             this._settings.get_boolean('center-launcher')) {
             const launcher = this._panel.get_children()
@@ -1068,25 +1158,29 @@ export class ApplicationsMenuManager {
             y = this._panel.y + this._panel.height + gap;
         else if (position === 'left') {
             x = this._panel.x + this._panel.width + gap;
-            y = monitor.y + 12;
+            y = monitor.y + 12 * scale;
         } else if (position === 'right') {
             x = this._panel.x - width - gap;
-            y = monitor.y + 12;
+            y = monitor.y + 12 * scale;
         }
         this._actor.set_position(x, y);
         this._overlay.set_position(0, 0);
         this._overlay.set_size(global.stage.width, global.stage.height);
     }
 
-    _updateColumnWidths(menuWidth = this._actor?.width) {
+    _updateColumnWidths(menuWidth = this._actor?.width / getScaleFactor()) {
         if (!menuWidth || !this._appColumn)
             return;
-        const sidebarWidth = this._settings.get_int('menu-sidebar-width');
-        const categoryWidth = this._settings.get_int('menu-category-width');
         const spacing = this._settings.get_int('menu-column-spacing');
-        const bodyPadding = 28;
+        const bodyPadding = 20;
+        const sideLimit = Math.max(80, Math.floor((menuWidth - bodyPadding - spacing * 2 - 180) / 2));
+        const sidebarWidth = Math.min(this._settings.get_int('menu-sidebar-width'), sideLimit);
+        const categoryWidth = Math.min(this._settings.get_int('menu-category-width'), sideLimit);
+        this._headerUser.style = `min-width: ${sidebarWidth}px; max-width: ${sidebarWidth}px;`;
+        this._sidebarScroll.style = `min-width: ${sidebarWidth}px; max-width: ${sidebarWidth}px;`;
+        this._categoryScroll.style = `min-width: ${categoryWidth}px; max-width: ${categoryWidth}px;`;
         const appWidth = Math.max(
-            260,
+            140,
             menuWidth - sidebarWidth - categoryWidth -
                 spacing * 2 - bodyPadding);
         this._appColumn.style =

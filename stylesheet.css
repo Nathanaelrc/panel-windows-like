@@ -366,14 +366,14 @@
 }
 
 .zorin-app-menu-header {
-    min-height: 58px;
-    padding: 10px 14px 8px;
-    spacing: 12px;
+    min-height: 40px;
+    padding: 8px 10px;
+    spacing: 10px;
     border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .zorin-app-menu-user-card {
-    min-height: 42px;
+    min-height: 38px;
     border-radius: 11px;
     padding: 0 10px;
     background-color: rgba(0, 0, 0, 0.045);
@@ -403,7 +403,7 @@
 
 .zorin-app-menu-body {
     min-height: 0;
-    padding: 14px 14px 10px;
+    padding: 8px 10px 6px;
 }
 
 .zorin-sidebar-scroll,
@@ -413,15 +413,15 @@
 }
 
 .zorin-app-menu-sidebar {
-    padding: 0 8px 0 0;
-    spacing: 3px;
+    padding: 0 4px 0 0;
+    spacing: 2px;
 }
 
 .zorin-app-menu-categories {
     border-left: 1px solid rgba(0, 0, 0, 0.09);
     border-right: 1px solid rgba(0, 0, 0, 0.09);
-    padding: 0 8px;
-    spacing: 3px;
+    padding: 0 4px;
+    spacing: 2px;
 }
 
 .zorin-app-menu-user,
@@ -461,16 +461,14 @@
 
 .zorin-app-menu-sidebar-item:hover,
 .zorin-app-menu-sidebar-item:checked {
-    background-color: #e4edf8;
-    box-shadow: inset 3px 0 0 #397fc4;
+    background-color: rgba(37, 42, 49, 0.08);
 }
 
 .zorin-theme-dark .zorin-app-menu-sidebar-item:hover,
 .zorin-theme-dark .zorin-app-menu-sidebar-item:checked,
 .zorin-theme-dark .zorin-app-menu-item:hover,
 .zorin-theme-dark .zorin-app-menu-item:focus {
-    background-color: rgba(98, 168, 255, 0.18);
-    box-shadow: inset 3px 0 0 #62a8ff;
+    background-color: rgba(255, 255, 255, 0.1);
 }
 
 .zorin-menu-divider {
@@ -503,7 +501,7 @@
 
 .zorin-app-menu-item:hover,
 .zorin-app-menu-item:focus {
-    background-color: #eaf1f9;
+    background-color: rgba(37, 42, 49, 0.12);
 }
 
 .zorin-app-menu-item-title {
@@ -540,8 +538,7 @@
 }
 
 .zorin-app-menu-search-box:focus {
-    border-color: #397fc4;
-    box-shadow: inset 0 0 0 1px rgba(57, 127, 196, 0.3);
+    box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.3);
 }
 
 .zorin-theme-dark .zorin-app-menu-search-box {
@@ -550,8 +547,7 @@
 }
 
 .zorin-theme-dark .zorin-app-menu-search-box:focus {
-    border-color: #62a8ff;
-    box-shadow: inset 0 0 0 1px rgba(98, 168, 255, 0.3);
+    box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.3);
 }
 
 .zorin-app-menu-search {
@@ -563,8 +559,6 @@
 
 .zorin-theme-dark .zorin-app-menu-search {
     color: #f7f8fa;
-    selection-background-color: #397fc4;
-    selected-color: #ffffff;
 }
 
 .zorin-app-menu-search StLabel.hint-text {
@@ -637,7 +631,7 @@
 .zorin-system-search .grid-search-result:focus,
 .zorin-system-search .search-provider-icon:hover,
 .zorin-system-search .search-provider-icon:focus {
-    background-color: rgba(57, 127, 196, 0.14);
+    background-color: rgba(37, 42, 49, 0.1);
 }
 
 .zorin-theme-dark .zorin-system-search .overview-tile:hover,
@@ -646,7 +640,7 @@
 .zorin-theme-dark .zorin-system-search .grid-search-result:focus,
 .zorin-theme-dark .zorin-system-search .search-provider-icon:hover,
 .zorin-theme-dark .zorin-system-search .search-provider-icon:focus {
-    background-color: rgba(98, 168, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.1);
 }
 
 .zorin-system-search .search-provider-icon {
@@ -713,7 +707,7 @@
 
 .zorin-theme-dark .zorin-system-search .list-search-result:hover,
 .zorin-theme-dark .zorin-system-search .list-search-result:focus {
-    background-color: rgba(98, 168, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.1);
 }
 
 .zorin-app-menu .zorin-app-menu-user-card,
@@ -752,8 +746,7 @@
 }
 
 .zorin-power-controls {
-    padding: 10px 14px 12px;
-    spacing: 6px;
+    padding: 4px 14px 6px;
     border-top: 1px solid rgba(37, 42, 49, 0.14);
     color: inherit;
 }
@@ -762,19 +755,13 @@
     border-color: rgba(247, 248, 250, 0.16);
 }
 
-.zorin-power-heading {
-    font-size: 0.85em;
-    font-weight: 600;
-    color: inherit;
-}
-
 .zorin-power-row {
-    spacing: 8px;
+    spacing: 4px;
 }
 
 .zorin-power-button {
-    min-height: 54px;
-    padding: 6px 8px;
+    min-height: 32px;
+    padding: 2px 4px;
     border-radius: 10px;
     border: 1px solid rgba(37, 42, 49, 0.12);
     background-color: rgba(37, 42, 49, 0.04);
@@ -783,17 +770,17 @@
 
 .zorin-power-button-content {
     spacing: 4px;
-    font-size: 0.9em;
+    font-size: 0.85em;
 }
 
 .zorin-power-button:hover,
 .zorin-power-button:focus {
-    background-color: rgba(57, 127, 196, 0.14);
-    border-color: #397fc4;
+    background-color: rgba(37, 42, 49, 0.12);
+    border-color: rgba(37, 42, 49, 0.3);
 }
 
 .zorin-power-button:active {
-    background-color: rgba(57, 127, 196, 0.23);
+    background-color: rgba(37, 42, 49, 0.2);
 }
 
 .zorin-theme-dark .zorin-power-button {
@@ -803,12 +790,12 @@
 
 .zorin-theme-dark .zorin-power-button:hover,
 .zorin-theme-dark .zorin-power-button:focus {
-    background-color: rgba(98, 168, 255, 0.2);
-    border-color: #62a8ff;
+    background-color: rgba(247, 248, 250, 0.15);
+    border-color: rgba(247, 248, 250, 0.3);
 }
 
 .zorin-theme-dark .zorin-power-button:active {
-    background-color: rgba(98, 168, 255, 0.3);
+    background-color: rgba(247, 248, 250, 0.22);
 }
 
 .zorin-theme-light .zorin-panel-separator {
@@ -886,13 +873,13 @@
     margin: 0 4px 10px;
     padding: 10px 14px;
     border-radius: 12px;
-    background-color: rgba(98, 168, 255, 0.16);
-    border: 1px solid rgba(98, 168, 255, 0.4);
+    background-color: rgba(128, 128, 128, 0.16);
+    border: 1px solid rgba(128, 128, 128, 0.4);
 }
 
 .zorin-quick-row:hover,
 .zorin-quick-row:focus {
-    background-color: rgba(98, 168, 255, 0.26);
+    background-color: rgba(128, 128, 128, 0.26);
 }
 
 .zorin-quick-icon {

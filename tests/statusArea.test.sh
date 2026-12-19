@@ -20,7 +20,7 @@ if [[ "${1:-}" != inner ]]; then
     export GSETTINGS_BACKEND=keyfile TEST_DIR="$test_dir"
     export GIO_USE_VFS=local
     export TEST_LANGUAGE="${TEST_LANGUAGE:-en}"
-    export LANGUAGE="$TEST_LANGUAGE" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+    export LANGUAGE="$TEST_LANGUAGE" LANG="${TEST_LOCALE:-en_US.UTF-8}" LC_ALL="${TEST_LOCALE:-en_US.UTF-8}"
     dbus-run-session -- bash "$root/tests/statusArea.test.sh" inner
     exit
 fi
@@ -30,7 +30,8 @@ monitors=(--virtual-monitor 1920x1200)
 if [[ "${TEST_LAYOUT:-single}" == mixed ]]; then
     monitors+=(--virtual-monitor 1920x1200)
 fi
-if [[ "${TEST_LAYOUT:-single}" == mixed || "${TEST_SCALE:-1}" != 1 ]]; then
+if [[ "${TEST_LAYOUT:-single}" == mixed || "${TEST_SCALE:-1}" != 1 ]] &&
+    gsettings list-keys org.gnome.mutter | grep -qx experimental-features; then
     gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']"
 fi
 gnome-shell --mode=user --headless --wayland "${monitors[@]}" \
@@ -78,13 +79,15 @@ eval_shell "global.testExtension=Main.extensionManager.lookup('$uuid').stateObj;
         throw Error('status area did not finish enabling');
     global.originalStatus=Object.fromEntries(['dateMenu','quickSettings'].map(key=>
         [key,Main.panel.statusArea[key].get_children().map(actor=>({actor,visible:actor.visible}))]));
-    global.testPointer=imports.gi.Clutter.get_default_backend().get_default_seat()
+    global.testPointer=(imports.gi.Clutter.get_default_backend?.() ??
+        global.stage.get_context().get_backend()).get_default_seat()
         .create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE); true"
 eval_shell "global.performanceDone=false;
     import('file://$TEST_DIR/data/gnome-shell/extensions/$uuid/tests/performance.test.js')
-        .then(async t=>{await t.run(global.testExtension._panelManager);global.performanceDone=true})
+        .then(async t=>{await t.run(global.testExtension._panelManager,
+            ${TEST_PANEL_FEATURES_ONLY:-false});global.performanceDone=true})
         .catch(error=>{global.performanceFailure=error.message+'; '+error.stack}); true"
-for attempt in {1..20}; do
+for attempt in {1..40}; do
     result=$(gdbus call --session --dest org.gnome.Shell \
         --object-path /org/gnome/Shell --method org.gnome.Shell.Eval \
         'Boolean(global.performanceDone || global.performanceFailure)')
@@ -95,6 +98,14 @@ for attempt in {1..20}; do
 done
 eval_shell "(()=>{if(!global.performanceDone)
     throw Error(global.performanceFailure||'performance tests did not complete');return true})()"
+if [[ "${TEST_PANEL_FEATURES_ONLY:-false}" == true ]]; then
+    if grep -A8 -E 'JS ERROR|Zorin Style Panel: .*failed|No signal|invalid signal handler' "$TEST_DIR/shell.log"; then
+        echo "Unexpected extension errors in isolated Shell log" >&2
+        exit 1
+    fi
+    echo "panel: theme, floating geometry, monitor menu and alignment ok"
+    exit 0
+fi
 echo "performance: task reuse, menu cache, monitor filtering and late indicators ok"
 echo "power: localized icons, live availability, clicks, themes and cancellation ok ($TEST_LANGUAGE)"
 if [[ "${TEST_LAYOUT:-single}" == mixed ]]; then

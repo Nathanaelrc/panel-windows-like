@@ -19,6 +19,21 @@ msgstr ""
 msgid "Favorites"
 msgstr "Favorites"
 
+msgid "Edit panel…"
+msgstr "Edit panel…"
+
+msgid "Add icons…"
+msgstr "Add icons…"
+
+msgid "Remove pinned icon"
+msgstr "Remove pinned icon"
+
+msgid "Add to panel"
+msgstr "Add to panel"
+
+msgid "Remove from panel"
+msgstr "Remove from panel"
+
 #: applicationsMenu.js:21
 msgid "Frequent"
 msgstr "Frequent"
@@ -257,8 +272,8 @@ msgid "Accent color"
 msgstr "Accent color"
 
 #: prefs.js:49
-msgid "Used for active application indicators in custom mode."
-msgstr "Used for active application indicators in custom mode."
+msgid "Used for application indicators and the menu when the system accent is disabled or unavailable."
+msgstr "Used for application indicators and the menu when the system accent is disabled or unavailable."
 
 #: prefs.js:51
 msgid "Applications menu icon"
@@ -295,8 +310,8 @@ msgid "Use GNOME accent color"
 msgstr "Use GNOME accent color"
 
 #: prefs.js:67
-msgid "Available on GNOME 47 and newer; safely falls back on older versions."
-msgstr "Available on GNOME 47 and newer; safely falls back on older versions."
+msgid "Use the system accent for the panel and menu on GNOME 47 and newer."
+msgstr "Use the system accent for the panel and menu on GNOME 47 and newer."
 
 #: prefs.js:70
 msgid "Panel height"
@@ -371,8 +386,8 @@ msgid "Floating panel"
 msgstr "Floating panel"
 
 #: prefs.js:97
-msgid "Detach the panel from the monitor edges."
-msgstr "Detach the panel from the monitor edges."
+msgid "Detach the panel from the monitor edges unless a window is maximized."
+msgstr "Detach the panel from the monitor edges unless a window is maximized."
 
 #: prefs.js:99
 msgid "Floating margin"
@@ -523,8 +538,8 @@ msgid "Taskbars on secondary monitors"
 msgstr "Taskbars on secondary monitors"
 
 #: prefs.js:163
-msgid "Add a task-only panel on every non-primary monitor."
-msgstr "Add a task-only panel on every non-primary monitor."
+msgid "Add a panel with an applications menu on every non-primary monitor."
+msgstr "Add a panel with an applications menu on every non-primary monitor."
 
 #: prefs.js:165
 msgid "Notification badges and progress"

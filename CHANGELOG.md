@@ -2,6 +2,14 @@
 
 ## 0.8.2
 
+- Add localized launcher and application context menus for panel editing and pinned icons.
+- Compact menu rows and header, with accent highlights in light and dark themes.
+- Fix application and power-button clicks in the applications menu.
+- Compact the power controls and apply the configured accent to the menu.
+- Align menu and task icons, and add applications menus to secondary panels.
+- Dock floating panels per monitor when a window is maximized.
+- Move the workspace indicator beside system controls and follow desktop appearance changes.
+- Fix enabling on GNOME Shell 50+ by omitting the removed `affectsInputRegion` chrome parameter.
 - Add a working-directory-independent installer for Ubuntu, Debian and Fedora.
 - Support newer box orientation and scroll-view child APIs through compatibility helpers.
 - Make partial startup cleanup safe and preserve the original startup error.

@@ -47,7 +47,7 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
             _('Used in custom mode.')));
         theme.add(this._stringRow(
             settings, 'panel-accent-color', _('Accent color'),
-            _('Used for active application indicators in custom mode.')));
+            _('Used for application indicators and the menu when the system accent is disabled or unavailable.')));
         theme.add(this._iconRow(
             settings, 'app-menu-icon', _('Applications menu icon'),
             _('System theme icon name, for example: view-app-grid-symbolic or start-here')));
@@ -65,7 +65,7 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
         theme.add(this._presetRow(settings));
         theme.add(this._switchRow(
             settings, 'use-system-accent', _('Use GNOME accent color'),
-            _('Available on GNOME 47 and newer; safely falls back on older versions.')));
+            _('Use the system accent for the panel and menu on GNOME 47 and newer.')));
 
         panel.add(this._integerRow(
             settings, 'panel-height', _('Panel height'), 40, 72));
@@ -95,7 +95,7 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
             _('Place the menu button next to the centered application icons.')));
         panel.add(this._switchRow(
             settings, 'panel-floating', _('Floating panel'),
-            _('Detach the panel from the monitor edges.')));
+            _('Detach the panel from the monitor edges unless a window is maximized.')));
         panel.add(this._integerRow(
             settings, 'panel-margin', _('Floating margin'), 0, 32));
         panel.add(this._integerRow(
@@ -161,7 +161,7 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
             _('Show only windows located on the panel monitor.')));
         behavior.add(this._switchRow(
             settings, 'show-secondary-monitors', _('Taskbars on secondary monitors'),
-            _('Add a task-only panel on every non-primary monitor.')));
+            _('Add a panel with an applications menu on every non-primary monitor.')));
         behavior.add(this._switchRow(
             settings, 'show-badges', _('Notification badges and progress'),
             _('Use Launcher API entries and GNOME notification counts.')));

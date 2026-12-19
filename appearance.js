@@ -20,6 +20,16 @@ const PALETTES = {
 };
 
 export function getSystemTheme() {
+    const settings = getDesktopSettings();
+    if (settings.settings_schema.has_key('color-scheme')) {
+        const preference = settings.get_string('color-scheme');
+        if (preference === 'prefer-dark')
+            return 'dark';
+        if (preference === 'prefer-light')
+            return 'light';
+    }
+    if (settings.settings_schema.has_key('gtk-theme'))
+        return /dark/i.test(settings.get_string('gtk-theme')) ? 'dark' : 'light';
     const scheme = St.Settings.get().color_scheme;
     if (scheme === St.SystemColorScheme.PREFER_DARK)
         return 'dark';
@@ -66,7 +76,7 @@ export function getAccent(settings) {
         if (accent)
             return accent;
     }
-    return settings.get_string('panel-accent-color');
+    return safeCssColor(settings.get_string('panel-accent-color'), PALETTES.light.accent);
 }
 
 export function withAlpha(css, alpha) {

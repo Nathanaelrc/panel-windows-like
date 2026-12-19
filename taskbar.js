@@ -13,7 +13,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {getAccent, getDesktopSettings} from './appearance.js';
-import {boxLayoutProps, getTaskWindows, panelSide} from './compat.js';
+import {boxLayoutProps, getTaskWindows, openContextMenu, panelSide} from './compat.js';
 import {WindowPreviewManager} from './windowPreview.js';
 
 const QUEUE_DELAY = 60;
@@ -362,7 +362,7 @@ export class TaskbarManager {
             if (pressed !== Clutter.BUTTON_SECONDARY)
                 return Clutter.EVENT_PROPAGATE;
             this._previews.close();
-            this._openAppMenu(app, windows, button);
+            this._openAppMenu(app, windows, button, event);
             return Clutter.EVENT_STOP;
         });
         button.connect('scroll-event', (_actor, event) =>
@@ -642,7 +642,7 @@ export class TaskbarManager {
         Main.overview.hide();
     }
 
-    _openAppMenu(app, windows, button) {
+    _openAppMenu(app, windows, button, event) {
         const menu = new AppMenu(button, panelSide(this._settings), {
             favoritesSection: true,
             showSingleWindows: true,
@@ -654,8 +654,7 @@ export class TaskbarManager {
         const manager = new PopupMenu.PopupMenuManager(button);
         manager.addMenu(menu);
         this._menus.push([menu, manager, button]);
-        menu.open();
-        manager.ignoreRelease();
+        openContextMenu(menu, manager, event);
     }
 
     _addWindowActions(menu, windows) {

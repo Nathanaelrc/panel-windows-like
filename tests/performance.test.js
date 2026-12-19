@@ -2,6 +2,7 @@ import Meta from 'gi://Meta';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
+import Shell from 'gi://Shell';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -11,13 +12,14 @@ import {WindowPreviewManager} from '../windowPreview.js';
 import {applyStylePreset, STYLE_PRESETS} from '../stylePresets.js';
 import {StatusAreaManager} from '../statusArea.js';
 import {getBoxVertical} from '../compat.js';
+import {getPalette} from '../appearance.js';
 
 function assert(condition, message) {
     if (!condition)
         throw new Error(message);
 }
 
-export async function run(panel) {
+export async function run(panel, featuresOnly = false) {
     const settings = panel._settings;
     const originalOrientation = getBoxVertical(Main.panel._rightBox);
     new StatusAreaManager(panel._statusContainer, panel._panel, settings).disable();
@@ -140,6 +142,106 @@ export async function run(panel) {
             return GLib.SOURCE_REMOVE;
         });
     });
+    const themeSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    const savedAppearance = settings.get_value('appearance-mode');
+    const savedScheme = themeSettings.get_value('color-scheme');
+    const savedGtkTheme = themeSettings.get_value('gtk-theme');
+    try {
+        settings.set_string('appearance-mode', 'system');
+        themeSettings.set_string('color-scheme', 'prefer-dark');
+        assert(getPalette(settings).dark, 'System dark preference was ignored');
+        themeSettings.set_string('color-scheme', 'default');
+        themeSettings.set_string('gtk-theme', 'Adwaita');
+        assert(!getPalette(settings).dark, 'Light GTK theme was ignored');
+        themeSettings.set_string('gtk-theme', 'Adwaita-dark');
+        assert(getPalette(settings).dark, 'Dark GTK theme was ignored');
+        settings.set_string('appearance-mode', 'light');
+        assert(!getPalette(settings).dark, 'Manual light mode was ignored');
+        settings.set_string('appearance-mode', 'dark');
+        assert(getPalette(settings).dark, 'Manual dark mode was ignored');
+    } finally {
+        settings.set_value('appearance-mode', savedAppearance);
+        themeSettings.set_value('color-scheme', savedScheme);
+        themeSettings.set_value('gtk-theme', savedGtkTheme);
+    }
+
+    const floatingKeys = ['panel-floating', 'panel-margin', 'panel-position',
+        'show-secondary-monitors', 'show-workspace-indicator'];
+    const savedFloating = floatingKeys.map(key => settings.get_value(key));
+    const getPanelWindows = panel._getPanelWindows;
+    try {
+        settings.set_string('panel-position', 'bottom');
+        settings.set_int('panel-margin', 12);
+        settings.set_boolean('panel-floating', true);
+        settings.set_boolean('show-secondary-monitors', true);
+        settings.set_boolean('show-workspace-indicator', true);
+        panel._getPanelWindows = () => [];
+        panel._checkWindows();
+        await wait();
+        const primary = Main.layoutManager.primaryMonitor;
+        const secondary = panel._secondaryPanels[0];
+        assert(panel._workspaceIndicator._button.get_parent() === panel._statusContainer,
+            'Workspace indicator is not grouped with the right-hand controls');
+        const [workspaceX] = panel._workspaceIndicator._button.get_transformed_position();
+        const [viewportX] = panel._taskViewport.get_transformed_position();
+        assert(workspaceX >= viewportX + panel._taskViewport.width,
+            'Workspace indicator is not to the right of the taskbar');
+        assert(panel._panel.y + panel._panel.height < primary.y + primary.height,
+            'Primary panel did not float');
+        if (secondary) {
+            assert(secondary.launcher.mapped, 'Secondary launcher is not visible');
+            const task = secondary.taskbar._container.get_first_child();
+            if (task) {
+                const taskIcon = task.get_child().get_first_child()
+                    .get_first_child().get_first_child();
+                const [, launcherY] = secondary.launcher._zorinIcon.get_transformed_position();
+                const [, taskY] = taskIcon.get_transformed_position();
+                const difference = launcherY + secondary.launcher._zorinIcon.height / 2 -
+                    taskY - taskIcon.height / 2;
+                assert(Math.abs(difference) <=
+                    2 * St.ThemeContext.get_for_stage(global.stage).scale_factor,
+                'Secondary launcher and task icons are not vertically aligned');
+            }
+            secondary.launcher.emit('clicked', 1);
+            assert(panel._applicationsMenu._isOpen &&
+                panel._applicationsMenu._actor.x >= secondary.monitor.x &&
+                panel._applicationsMenu._actor.x < secondary.monitor.x + secondary.monitor.width,
+            'Secondary launcher did not open the menu on its monitor');
+            panel._applicationsMenu.close();
+            panel._applicationsMenu._panel = panel._panel;
+        }
+        const maximized = monitor => ({
+            get_monitor: () => monitor.index,
+            get_maximized: () => Meta.MaximizeFlags.BOTH,
+            is_fullscreen: () => false,
+        });
+        if (secondary) {
+            panel._getPanelWindows = () => [maximized(secondary.monitor)];
+            panel._checkWindows();
+            assert(secondary.panel.y + secondary.panel.height ===
+                secondary.monitor.y + secondary.monitor.height,
+            'Maximized secondary window did not dock its panel');
+            assert(panel._panel.y + panel._panel.height < primary.y + primary.height,
+                'Secondary window docked the primary panel');
+        }
+        panel._getPanelWindows = () => [maximized(primary)];
+        panel._checkWindows();
+        assert(panel._panel.y + panel._panel.height === primary.y + primary.height,
+            'Maximized primary window did not dock its panel');
+        if (secondary)
+            assert(secondary.panel.y + secondary.panel.height <
+                secondary.monitor.y + secondary.monitor.height,
+            'Primary window docked the secondary panel');
+        panel._getPanelWindows = () => [];
+        panel._checkWindows();
+        assert(panel._panel.y + panel._panel.height < primary.y + primary.height,
+            'Restoring the window did not make the panel float again');
+    } finally {
+        panel._getPanelWindows = getPanelWindows;
+        floatingKeys.forEach((key, i) => settings.set_value(key, savedFloating[i]));
+        panel._checkWindows();
+    }
+    await wait();
     try {
         settings.set_string('panel-position', 'left');
         Main.panel.addToStatusArea('panel-performance-test', indicator);
@@ -188,6 +290,14 @@ export async function run(panel) {
             if (['left', 'right'].includes(edge))
                 continue;
             const buttons = panel._taskContainer.get_children();
+            const launcherIcon = panel._launcher._zorinIcon;
+            const taskIcon = buttons[0].get_child().get_first_child()
+                .get_first_child().get_first_child();
+            const [, launcherY] = launcherIcon.get_transformed_position();
+            const [, taskY] = taskIcon.get_transformed_position();
+            assert(Math.abs(launcherY + launcherIcon.height / 2 -
+                taskY - taskIcon.height / 2) <= 2 * St.ThemeContext.get_for_stage(global.stage).scale_factor,
+            'Menu launcher and task icons are not vertically aligned');
             const [firstX] = buttons[0].get_transformed_position();
             const last = buttons[buttons.length - 1];
             const [lastX] = last.get_transformed_position();
@@ -223,6 +333,8 @@ export async function run(panel) {
     }
     await wait();
 
+    if (featuresOnly)
+        return;
     const appearance = settings.get_value('appearance-mode');
     const menuWidth = settings.get_value('menu-width');
     const menuHeight = settings.get_value('menu-height');
@@ -230,14 +342,120 @@ export async function run(panel) {
     const logoutDisabled = lockdown.get_value('disable-log-out');
     const alwaysLogout = global.settings.get_value('always-show-log-out');
     const runPowerAction = menu._runPowerAction;
+    const toggleFavorite = menu._toggleFavorite;
+    const systemAccent = settings.get_value('use-system-accent');
+    const customAccent = settings.get_value('panel-accent-color');
+    const hasSystemAccent = themeSettings.settings_schema.has_key('accent-color');
+    const desktopAccent = hasSystemAccent ? themeSettings.get_value('accent-color') : null;
+    const savedFavorites = global.settings.get_strv('favorite-apps');
+    const openPreferences = panel._openPreferences;
     const english = ['Suspend', 'Restart…', 'Power Off…', 'Log Out…'];
     const spanish = ['Suspender', 'Reiniciar…', 'Apagar…', 'Cerrar sesión…'];
     const labels = GLib.getenv('TEST_LANGUAGE') === 'es' ? spanish : english;
     try {
+        let edits = 0;
+        panel._openPreferences = () => edits++;
+        const [launcherX, launcherY] = panel._launcher.get_transformed_position();
+        const [launcherWidth, launcherHeight] = panel._launcher.get_transformed_size();
+        global.testPointer.notify_absolute_motion(0,
+            launcherX + launcherWidth / 2, launcherY + launcherHeight / 2);
+        global.testPointer.notify_button(0, 3, Clutter.ButtonState.PRESSED);
+        global.testPointer.notify_button(0, 3, Clutter.ButtonState.RELEASED);
+        await wait();
+        assert(panel._panelMenu?.menu.isOpen, 'Launcher right-click did not open panel controls');
+        const panelItems = panel._panelMenu.menu._getMenuItems();
+        assert(panelItems[0].label.text === (GLib.getenv('TEST_LANGUAGE') === 'es'
+            ? 'Editar panel…' : 'Edit panel…'), 'Panel context menu is not localized');
+        panelItems[0].activate(null);
+        assert(edits === 1, 'Edit panel did not open preferences');
+        await wait();
+        panel._openPanelMenu(panel._launcher, panel._panel);
+        panel._panelMenu.menu._getMenuItems()[1].activate(null);
+        assert(menu._isOpen && menu._selectedCategory[1] === null,
+            'Add icons did not show all applications');
+        await wait();
+        menu.close();
+        const realFavorite = savedFavorites.find(id => Shell.AppSystem.get_default().lookup_app(id));
+        if (realFavorite) {
+            panel._openPanelMenu(panel._launcher, panel._panel);
+            const removeMenu = panel._panelMenu.menu._getMenuItems()[2].menu;
+            removeMenu._getMenuItems()[savedFavorites.indexOf(realFavorite)].activate(null);
+            assert(!global.settings.get_strv('favorite-apps').includes(realFavorite),
+                'Remove pinned icon did not change favorites');
+            global.settings.set_strv('favorite-apps', savedFavorites);
+            await wait();
+        }
+        panel._destroyPanelMenu();
         settings.set_int('menu-width', 560);
         settings.set_int('menu-height', 360);
         global.settings.set_boolean('always-show-log-out', true);
         lockdown.set_boolean('disable-log-out', false);
+        menu.open();
+        await wait();
+        for (const column of [menu._sidebarScroll, menu._categoryScroll, menu._appColumn]) {
+            const [cx, cy] = column.get_transformed_position();
+            const [cw, ch] = column.get_transformed_size();
+            assert(cx >= menu._actor.x && cy >= menu._actor.y &&
+                cx + cw <= menu._actor.x + menu._actor.width &&
+                cy + ch <= menu._actor.y + menu._actor.height,
+            'Menu columns overflow the compact layout');
+        }
+        assert(menu._categoryButtons[0].height <= 38 *
+            St.ThemeContext.get_for_stage(global.stage).scale_factor,
+        'Category rows did not become compact');
+        settings.set_boolean('use-system-accent', false);
+        settings.set_string('panel-accent-color', '#b43a52');
+        let selectedCategory = menu._categoryButtons.find(button =>
+            button._category === menu._selectedCategory[1]);
+        assert(selectedCategory.style.includes('#b43a52') &&
+            menu._searchBox.style.includes('#b43a52'),
+        'Custom accent did not reach the menu');
+        if (hasSystemAccent) {
+            settings.set_boolean('use-system-accent', true);
+            themeSettings.set_string('accent-color', 'green');
+            await wait();
+            selectedCategory = menu._categoryButtons.find(button =>
+                button._category === menu._selectedCategory[1]);
+            assert(selectedCategory.style.includes('#3a944a') &&
+                menu._searchBox.style.includes('#3a944a') &&
+                menu._search.style.includes('58, 148, 74'),
+            'System accent change did not update the open menu');
+        }
+
+        let launches = 0;
+        let favorites = 0;
+        const appInfo = {
+            get_id: () => 'panel-test-not-installed.desktop',
+            get_name: () => 'Panel test application',
+            get_description: () => '',
+            get_icon: () => Gio.ThemedIcon.new('utilities-terminal-symbolic'),
+            launch: () => launches++,
+        };
+        menu._toggleFavorite = () => favorites++;
+        const appButton = menu._createAppItem(appInfo);
+        menu._appList.insert_child_at_index(appButton, 0);
+        await wait();
+        const [appX, appY] = appButton.get_transformed_position();
+        const [appWidth, appHeight] = appButton.get_transformed_size();
+        global.testPointer.notify_absolute_motion(0, appX + appWidth / 2, appY + appHeight / 2);
+        global.testPointer.notify_button(0, 3, Clutter.ButtonState.PRESSED);
+        global.testPointer.notify_button(0, 3, Clutter.ButtonState.RELEASED);
+        await wait();
+        assert(menu._appContextMenu?.menu.isOpen && favorites === 0,
+            'Application right-click did not show its pin action');
+        menu._appContextMenu.menu._getMenuItems()[0].activate(null);
+        await wait();
+        assert(favorites === 1 && launches === 0 && menu._isOpen,
+            'Application context action did not toggle the favorite');
+        menu._destroyAppContextMenu();
+        global.testPointer.notify_absolute_motion(0, appX + appWidth / 2, appY + appHeight / 2);
+        global.testPointer.notify_button(0, 1, Clutter.ButtonState.PRESSED);
+        global.testPointer.notify_button(0, 1, Clutter.ButtonState.RELEASED);
+        await wait();
+        assert(launches === 1 && !menu._isOpen,
+            'Application did not launch and close the menu on click');
+        appButton.destroy();
+        menu._toggleFavorite = toggleFavorite;
         menu.open();
         await wait();
         assert(menu._powerButtons.length === 4, 'Direct power controls are missing');
@@ -274,10 +492,25 @@ export async function run(panel) {
         for (const mode of ['light', 'dark']) {
             settings.set_string('appearance-mode', mode);
             await wait();
+            const hoverButton = menu._appList.get_first_child();
+            if (hoverButton instanceof St.Button) {
+                const [hx, hy] = hoverButton.get_transformed_position();
+                const [hw, hh] = hoverButton.get_transformed_size();
+                global.testPointer.notify_absolute_motion(0, hx + hw / 2, hy + hh / 2);
+                await wait();
+                assert(hoverButton.hover && hoverButton.style.includes('background-color: rgba(') &&
+                    hoverButton.style.includes('box-shadow: inset 3px'),
+                `Application hover highlight is missing in ${mode} mode`);
+                global.testPointer.notify_absolute_motion(0, 0, 0);
+                await wait();
+                assert(!hoverButton.style.includes('box-shadow: inset 3px'),
+                    'Application highlight remained after leaving the row');
+            }
             for (const {button} of menu._powerButtons) {
                 const [bx, by] = button.get_transformed_position();
                 const [bw, bh] = button.get_transformed_size();
-                assert(button.mapped && bw > 0 && bh >= 54 &&
+                const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+                assert(button.mapped && bw > 0 && bh >= 32 * scale && bh <= 48 * scale &&
                     bx >= menu._actor.x && bx + bw <= menu._actor.x + menu._actor.width &&
                     by >= menu._actor.y && by + bh <= menu._actor.y + menu._actor.height,
                 `Power controls overflow the smallest ${mode} menu`);
@@ -304,8 +537,16 @@ export async function run(panel) {
         assert(dispatched === 1 && !menu._isOpen,
             'Power action was not dispatched after closing the menu');
     } finally {
+        panel._openPreferences = openPreferences;
+        panel._destroyPanelMenu();
+        global.settings.set_strv('favorite-apps', savedFavorites);
         menu._runPowerAction = runPowerAction;
+        menu._toggleFavorite = toggleFavorite;
         menu.close();
+        settings.set_value('use-system-accent', systemAccent);
+        settings.set_value('panel-accent-color', customAccent);
+        if (desktopAccent)
+            themeSettings.set_value('accent-color', desktopAccent);
         settings.set_value('appearance-mode', appearance);
         settings.set_value('menu-width', menuWidth);
         settings.set_value('menu-height', menuHeight);

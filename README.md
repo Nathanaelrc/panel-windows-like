@@ -10,7 +10,7 @@ for compatibility with existing installations and preferences.
 - Primary monitor panel with a real strut and optional floating style
 - Select the bottom, top, left, or right screen edge in Preferences
 - Optional Windows 11-style centered menu button and taskbar
-- Compact taskbar on secondary monitors
+- Compact taskbars with applications menus on secondary monitors
 - Live window thumbnails, badges, progress, grouped or individual windows
 - Drag and drop favorites, context actions, window scrolling, move to monitor/workspace
 - Show desktop and workspace indicator
@@ -32,13 +32,25 @@ The macOS preset centers the launcher and applications together on horizontal
 panels, while keeping the clock and system controls accessible at the end.
 Centered groups stay within the space not occupied by other panel controls.
 The task list scrolls when necessary so it cannot push system controls off screen.
-System appearance follows the explicit desktop color preference, or the Shell
-theme when no preference is set. Custom colors with insufficient text contrast
+Floating panels move to the configured screen edge when a window is maximized
+on their monitor and return to floating when it is restored. Secondary panels
+can be enabled in Preferences.
+System appearance follows the desktop color preference, or the GTK theme
+when no preference is set; light and dark modes can also be selected manually.
+Custom colors with insufficient text contrast
 use black or white text without changing the saved preferences.
 The applications menu shows Suspend, Restart, Power Off and Log Out directly
-in its footer. Unavailable actions stay visible but disabled. Restart, shutdown
+in a compact footer. Enable “Use GNOME accent color” in Preferences to use
+the system accent for the menu and task indicators on GNOME 47 and newer;
+otherwise the configured accent color is used. Unavailable actions stay visible
+but disabled. Restart, shutdown
 and logout retain GNOME's confirmation dialogs; closing the menu or disabling
 the extension cancels any action that has not yet been dispatched.
+Right-click the launcher to edit the panel, browse applications to add, or
+remove pinned icons. Right-click an application in the menu to add it to or
+remove it from the panel. Unpinned applications still appear while running;
+close their windows to remove their running-task icon. Menu rows use the accent
+color for hover, keyboard focus and category selection in both light and dark modes.
 
 ## Install
 
@@ -100,6 +112,8 @@ for po_file in po/*.po; do msgfmt --check -o /dev/null "$po_file"; done
 gjs -m tests/quickActions.test.js
 bash tests/install.test.sh
 bash tests/statusArea.test.sh
+TEST_LANGUAGE=es TEST_LOCALE=es_ES.UTF-8 bash tests/statusArea.test.sh
+TEST_PANEL_FEATURES_ONLY=true TEST_LAYOUT=mixed TEST_SCALE=1.5 bash tests/statusArea.test.sh
 TEST_SCALE=1.25 bash tests/statusArea.test.sh
 TEST_SCALE=2 bash tests/statusArea.test.sh
 TEST_SCALE=1.5 TEST_LAYOUT=mixed bash tests/statusArea.test.sh
@@ -113,10 +127,16 @@ It checks original actor restoration, pointer clicks, task reuse, application
 cache invalidation, late indicators, window filters, panel bounds and struts.
 The fractional/mixed variants apply temporary monitor layouts to that isolated
 session and verify the actual scales reported by Mutter.
-Tests require `python3-gi`, `gettext` and an `en_US.UTF-8` locale, and run on
-GNOME 46 locally and in GitHub Actions. `TEST_LANGUAGE=es` or `en` verifies
+Tests require `python3-gi`, `gettext` and an `en_US.UTF-8` locale (or another
+installed locale selected with `TEST_LOCALE`). GitHub Actions runs GNOME 46;
+the menu and panel regressions have also been tested locally on GNOME 51.
+`TEST_LANGUAGE=es` or `en` verifies
 the actual power labels, dynamic availability, pointer clicks, light/dark
 themes at the smallest menu size, and cancellation of queued actions.
+The full test also checks launcher context actions, application pinning,
+compact column bounds and pointer hover highlights in both appearance modes.
+The focused panel variant checks icon alignment, workspace placement, theme
+selection, secondary menu placement and simulated per-monitor maximization.
 
 Nested Wayland test:
 

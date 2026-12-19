@@ -5,7 +5,7 @@ import {PanelManager} from './panel.js';
 export default class ZorinStylePanelExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
-        this._panelManager = new PanelManager(this._settings);
+        this._panelManager = new PanelManager(this._settings, () => this.openPreferences());
         try {
             this._panelManager.enable();
         } catch (error) {

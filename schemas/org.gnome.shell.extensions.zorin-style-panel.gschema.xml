@@ -112,7 +112,7 @@
       <summary>Applications menu gap above panel</summary>
     </key>
     <key name="menu-item-height" type="i">
-      <default>50</default>
+      <default>44</default>
       <range min="34" max="72"/>
       <summary>Applications menu row height</summary>
     </key>
@@ -220,7 +220,7 @@
     <key name="panel-floating" type="b">
       <default>false</default>
       <summary>Floating panel</summary>
-      <description>Detach the panel from the screen edges with margins and rounded corners.</description>
+      <description>Detach the panel from the screen edges unless a window is maximized on that monitor.</description>
     </key>
     <key name="panel-margin" type="i">
       <default>8</default>
@@ -247,7 +247,7 @@
     <key name="use-system-accent" type="b">
       <default>false</default>
       <summary>Use system accent</summary>
-      <description>Use the GNOME accent color for active indicators (GNOME 47+).</description>
+      <description>Use the GNOME accent color for active indicators and the applications menu (GNOME 47+).</description>
     </key>
     <key name="menu-show-frequent" type="b">
       <default>true</default>
@@ -277,7 +277,7 @@
     <key name="show-secondary-monitors" type="b">
       <default>false</default>
       <summary>Taskbars on secondary monitors</summary>
-      <description>Create compact taskbars on non-primary monitors.</description>
+      <description>Create compact taskbars with an applications menu on non-primary monitors.</description>
     </key>
   </schema>
 </schemalist>

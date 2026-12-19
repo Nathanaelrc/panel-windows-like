@@ -5,6 +5,21 @@ import GObject from 'gi://GObject';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
+
+export const SHELL_MAJOR = parseInt(Config.PACKAGE_VERSION.split('.')[0], 10);
+
+export function openContextMenu(menu, manager, event = null) {
+    if (SHELL_MAJOR >= 51)
+        menu.open({triggerEvent: event, animate: false});
+    else
+        menu.open(BoxPointer.PopupAnimation.NONE);
+    manager.ignoreRelease?.();
+}
+
+export function closeContextMenu(menu) {
+    menu.close(SHELL_MAJOR >= 51 ? {animate: false} : BoxPointer.PopupAnimation.NONE);
+}
 
 export function boxLayoutProps(vertical = false) {
     if ('orientation' in St.BoxLayout.prototype) {
@@ -58,12 +73,16 @@ export function addPanelChrome(actor, affectsStruts = true) {
 
 // Invisible actor that reserves the screen edge. Shell only emits struts for
 // chrome touching a monitor edge, so a floating panel needs this companion.
+// Shell 50 removed input regions along with the affectsInputRegion parameter;
+// passing it there makes Params.parse() throw "Unrecognized parameter".
 export function addStrutChrome(actor) {
-    Main.layoutManager.addChrome(actor, {
+    const params = {
         affectsStruts: true,
-        affectsInputRegion: false,
         trackFullscreen: true,
-    });
+    };
+    if (SHELL_MAJOR < 50)
+        params.affectsInputRegion = false;
+    Main.layoutManager.addChrome(actor, params);
 }
 
 export function removeActor(actor) {

@@ -12,9 +12,24 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "Edit panel…"
+msgstr "Editar panel…"
+
+msgid "Add icons…"
+msgstr "Añadir iconos…"
+
+msgid "Remove pinned icon"
+msgstr "Eliminar icono anclado"
+
+msgid "Add to panel"
+msgstr "Añadir al panel"
+
+msgid "Remove from panel"
+msgstr "Eliminar del panel"
+
 #: applicationsMenu.js:20
 msgid "Favorites"
-msgstr "Aplicaciones favoritas"
+msgstr "Favoritas"
 
 #: applicationsMenu.js:21
 msgid "Frequent"
@@ -257,9 +272,8 @@ msgid "Accent color"
 msgstr "Color de acento"
 
 #: prefs.js:49
-msgid "Used for active application indicators in custom mode."
-msgstr ""
-"Se usa en los indicadores de aplicaciones activas en modo personalizado."
+msgid "Used for application indicators and the menu when the system accent is disabled or unavailable."
+msgstr "Se usa en los indicadores y el menú cuando el acento del sistema está desactivado o no está disponible."
 
 #: prefs.js:51
 msgid "Applications menu icon"
@@ -299,10 +313,8 @@ msgid "Use GNOME accent color"
 msgstr "Usar el color de acento de GNOME"
 
 #: prefs.js:67
-msgid "Available on GNOME 47 and newer; safely falls back on older versions."
-msgstr ""
-"Disponible en GNOME 47 o posterior; usa un valor alternativo seguro en "
-"versiones anteriores."
+msgid "Use the system accent for the panel and menu on GNOME 47 and newer."
+msgstr "Usa el color de acento del sistema para el panel y el menú en GNOME 47 o posterior."
 
 #: prefs.js:70
 msgid "Panel height"
@@ -377,8 +389,8 @@ msgid "Floating panel"
 msgstr "Panel flotante"
 
 #: prefs.js:97
-msgid "Detach the panel from the monitor edges."
-msgstr "Separa el panel de los bordes del monitor."
+msgid "Detach the panel from the monitor edges unless a window is maximized."
+msgstr "Separa el panel de los bordes salvo cuando hay una ventana maximizada."
 
 #: prefs.js:99
 msgid "Floating margin"
@@ -529,8 +541,8 @@ msgid "Taskbars on secondary monitors"
 msgstr "Barras en monitores secundarios"
 
 #: prefs.js:163
-msgid "Add a task-only panel on every non-primary monitor."
-msgstr "Añade un panel solo de tareas en cada monitor no principal."
+msgid "Add a panel with an applications menu on every non-primary monitor."
+msgstr "Añade un panel con menú de aplicaciones en cada monitor no principal."
 
 #: prefs.js:165
 msgid "Notification badges and progress"
