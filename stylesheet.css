@@ -53,6 +53,25 @@
     padding: 0 2px;
 }
 
+.zorin-task-viewport {
+    min-width: 0;
+    min-height: 0;
+}
+
+.zorin-style-panel.zorin-panel-vertical {
+    padding: 4px 2px;
+}
+
+.zorin-panel-vertical .zorin-task-container {
+    padding: 0;
+}
+
+.zorin-panel-vertical .zorin-show-apps,
+.zorin-panel-vertical .zorin-task-button {
+    min-width: 0;
+    padding: 1px 0;
+}
+
 .zorin-panel-separator {
     width: 1px;
     height: 24px;
@@ -79,6 +98,49 @@
 
 .zorin-panel-vertical .zorin-task-title {
     max-width: 90px;
+}
+
+.zorin-panel-vertical .zorin-clock-container {
+    padding-left: 0;
+}
+
+.zorin-panel-vertical .zorin-status-container .panel-button,
+.zorin-panel-vertical .zorin-clock-container .panel-button {
+    min-width: 30px;
+    min-height: 34px;
+    padding: 0 2px;
+    margin: 0;
+}
+
+.zorin-compact-clock {
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.zorin-compact-date {
+    font-size: 10px;
+    text-align: center;
+}
+
+.zorin-compact-indicator {
+    min-width: 34px;
+    min-height: 34px;
+}
+
+.zorin-compact-system-grid,
+.zorin-compact-system-row {
+    spacing: 2px;
+}
+
+.zorin-panel-vertical .zorin-status-container .panel-button .zorin-compact-system-grid StIcon {
+    icon-size: 16px;
+}
+
+.zorin-panel-vertical .zorin-status-container .panel-button StIcon {
+    icon-size: 20px;
+    padding: 0;
+    margin: 0;
 }
 
 .zorin-task-indicators {
@@ -450,12 +512,13 @@
 }
 
 .zorin-app-menu-item-description {
-    color: rgba(37, 42, 49, 0.58);
+    color: inherit;
+    opacity: 0.78;
     font-size: 0.82em;
 }
 
 .zorin-theme-dark .zorin-app-menu-item-description {
-    color: rgba(247, 248, 250, 0.58);
+    color: inherit;
 }
 
 .zorin-app-list-empty {
@@ -500,6 +563,8 @@
 
 .zorin-theme-dark .zorin-app-menu-search {
     color: #f7f8fa;
+    selection-background-color: #397fc4;
+    selected-color: #ffffff;
 }
 
 .zorin-app-menu-search StLabel.hint-text {
@@ -649,6 +714,41 @@
 .zorin-theme-dark .zorin-system-search .list-search-result:hover,
 .zorin-theme-dark .zorin-system-search .list-search-result:focus {
     background-color: rgba(98, 168, 255, 0.18);
+}
+
+.zorin-app-menu .zorin-app-menu-user-card,
+.zorin-app-menu .zorin-app-menu-sidebar-item,
+.zorin-app-menu .zorin-app-menu-user,
+.zorin-app-menu .zorin-app-menu-item,
+.zorin-app-menu .zorin-app-menu-search,
+.zorin-app-menu .zorin-app-list-empty,
+.zorin-app-menu .zorin-system-search .search-section-content,
+.zorin-app-menu .zorin-system-search .overview-tile,
+.zorin-app-menu .zorin-system-search .grid-search-result,
+.zorin-app-menu .zorin-system-search .search-provider-icon,
+.zorin-app-menu .zorin-system-search .list-search-provider-details,
+.zorin-app-menu .zorin-system-search .search-statustext,
+.zorin-app-menu .zorin-system-search .search-section-separator,
+.zorin-app-menu .zorin-system-search .list-search-result,
+.zorin-app-menu .zorin-system-search .list-search-result-description {
+    color: inherit;
+}
+
+.zorin-app-menu StScrollBar {
+    padding: 2px;
+}
+
+.zorin-app-menu StScrollBar StBin#trough {
+    background-color: transparent;
+}
+
+.zorin-app-menu StScrollBar StButton#vhandle {
+    background-color: rgba(37, 42, 49, 0.25);
+    border-radius: 6px;
+}
+
+.zorin-theme-dark StScrollBar StButton#vhandle {
+    background-color: rgba(247, 248, 250, 0.3);
 }
 
 .zorin-power-menu .popup-menu-content {

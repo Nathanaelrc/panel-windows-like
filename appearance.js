@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const PALETTES = {
     light: {
@@ -19,9 +20,15 @@ const PALETTES = {
 };
 
 export function getSystemTheme() {
-    return St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_DARK
-        ? 'dark'
-        : 'light';
+    const scheme = St.Settings.get().color_scheme;
+    if (scheme === St.SystemColorScheme.PREFER_DARK)
+        return 'dark';
+    if (scheme === St.SystemColorScheme.PREFER_LIGHT)
+        return 'light';
+    const background = Main.panel?.get_theme_node().get_background_color();
+    if (background?.alpha > 0)
+        return isDarkColor(background) ? 'dark' : 'light';
+    return 'light';
 }
 
 const ACCENTS = {
@@ -76,18 +83,23 @@ export function getPalette(settings) {
             settings.get_string('panel-background-color'),
             PALETTES.light.background);
         const [parsed, color] = (Clutter.Color ?? Cogl.Color).from_string(background);
+        const dark = parsed ? isDarkColor(color) : getSystemTheme() === 'dark';
+        const palette = dark ? PALETTES.dark : PALETTES.light;
+        let text = safeCssColor(settings.get_string('panel-text-color'), palette.text);
+        const [textParsed, textColor] = (Clutter.Color ?? Cogl.Color).from_string(text);
+        if (textParsed && parsed &&
+            (textColor.alpha < 255 || contrastRatio(color, textColor) < 4.5))
+            text = dark ? '#ffffff' : '#000000';
         return {
             background,
-            text: safeCssColor(
-                settings.get_string('panel-text-color'),
-                PALETTES.light.text),
+            text,
             border: safeCssColor(
                 settings.get_string('panel-border-color'),
                 PALETTES.light.border),
             accent: safeCssColor(
                 settings.get_string('panel-accent-color'),
                 PALETTES.light.accent),
-            dark: parsed ? isDarkColor(color) : getSystemTheme() === 'dark',
+            dark,
         };
     }
 
@@ -95,17 +107,26 @@ export function getPalette(settings) {
     return {...PALETTES[theme] ?? PALETTES.light, dark: theme === 'dark'};
 }
 
-export function isDarkColor(color) {
+function luminance(color) {
     const linear = channel => {
         const value = channel / 255;
         return value <= 0.04045
             ? value / 12.92
             : ((value + 0.055) / 1.055) ** 2.4;
     };
-    const luminance = 0.2126 * linear(color.red) +
+    return 0.2126 * linear(color.red) +
         0.7152 * linear(color.green) +
         0.0722 * linear(color.blue);
-    return luminance <= 0.179;
+}
+
+export function contrastRatio(first, second) {
+    const a = luminance(first);
+    const b = luminance(second);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+export function isDarkColor(color) {
+    return luminance(color) <= 0.179;
 }
 
 export function applyTheme(actor, settings, extraStyle = '') {

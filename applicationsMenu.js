@@ -42,11 +42,28 @@ export class ApplicationsMenuManager {
         this._isOpen = false;
         this._powerMenu = null;
         this._powerMenuManager = null;
+        this._appSystem = Shell.AppSystem.get_default();
+        this._installedApps = null;
+        this._categoryCache = new Map();
+        this._renderedApps = null;
+        this._installedSignal = this._appSystem.connect('installed-changed', () => {
+            this._installedApps = null;
+            this._categoryCache.clear();
+            this._renderedApps = null;
+            this._refreshApplications();
+        });
+        this._favoritesSignal = global.settings.connect('changed::favorite-apps', () => {
+            this._categoryCache.delete('__favorites__');
+            this._refreshApplications();
+        });
         this._desktopSettings = new Gio.Settings({
             schema_id: 'org.gnome.desktop.interface',
         });
         this._iconThemeSignal = this._desktopSettings.connect(
-            'changed::icon-theme', () => this._refreshApplications());
+            'changed::icon-theme', () => {
+                this._renderedApps = null;
+                this._refreshApplications();
+            });
         this._settingSignals = [
             settings.connect('changed::menu-show-frequent', () => {
                 if (!this._frequentButton)
@@ -84,8 +101,10 @@ export class ApplicationsMenuManager {
             this._settingSignals.push(settings.connect(`changed::${key}`, () => {
                 this.updateLayout();
                 if (key === 'menu-application-icon-style' ||
-                    key === 'menu-icon-size')
+                    key === 'menu-icon-size') {
+                    this._renderedApps = null;
                     this._refreshApplications();
+                }
             }));
         }
     }
@@ -222,6 +241,11 @@ export class ApplicationsMenuManager {
 
     destroy() {
         this.close();
+        this._appSystem.disconnect(this._installedSignal);
+        global.settings.disconnect(this._favoritesSignal);
+        this._installedApps = null;
+        this._categoryCache.clear();
+        this._renderedApps = null;
         if (this._systemSearch) {
             this._systemSearch.setTerms([]);
             this._searchAlive = false;
@@ -249,7 +273,8 @@ export class ApplicationsMenuManager {
 
     updateTheme() {
         if (this._actor)
-            applyTheme(this._actor, this._settings);
+            applyTheme(this._actor, this._settings,
+                `border-radius: ${this._settings.get_int('menu-radius')}px;`);
     }
 
     updateLayout() {
@@ -709,16 +734,12 @@ export class ApplicationsMenuManager {
         this._systemSearch.setTerms([]);
         this._systemSearch.hide();
         this._body.show();
+        const apps = this._getCategoryApplications();
+        if (this._renderedApps?.length === apps.length &&
+            this._renderedApps.every((app, index) => app === apps[index]))
+            return;
+        this._renderedApps = apps;
         this._appList.destroy_all_children();
-        const apps = Shell.AppSystem.get_default().get_installed()
-            .filter(info => info.should_show())
-            .filter(info => this._matchesCategory(info))
-            .sort((a, b) => a.get_name().localeCompare(b.get_name()));
-        if (this._selectedCategory?.[1]?.[0] === '__frequent__') {
-            const order = Shell.AppUsage.get_default().get_most_used()
-                .map(app => app.get_id());
-            apps.sort((a, b) => order.indexOf(a.get_id()) - order.indexOf(b.get_id()));
-        }
         this._appScroll.vadjustment.value = 0;
 
         if (apps.length === 0) {
@@ -739,15 +760,29 @@ export class ApplicationsMenuManager {
             this._appList.add_child(this._createAppItem(app));
     }
 
+    _getCategoryApplications() {
+        this._installedApps ??= this._appSystem.get_installed()
+            .filter(info => info.should_show())
+            .sort((a, b) => a.get_name().localeCompare(b.get_name()));
+        const categories = this._selectedCategory?.[1];
+        const key = categories?.join(';') ?? '__all__';
+        if (key === '__frequent__') {
+            const ids = Shell.AppUsage.get_default().get_most_used()
+                .slice(0, 12).map(app => app.get_id());
+            return this._installedApps.filter(app => ids.includes(app.get_id()))
+                .sort((a, b) => ids.indexOf(a.get_id()) - ids.indexOf(b.get_id()));
+        }
+        if (!this._categoryCache.has(key)) {
+            this._categoryCache.set(key, this._installedApps.filter(info =>
+                this._matchesCategory(info)));
+        }
+        return this._categoryCache.get(key);
+    }
+
     _matchesCategory(app) {
         const categories = this._selectedCategory?.[1];
         if (!categories)
             return true;
-        if (categories?.[0] === '__frequent__') {
-            return Shell.AppUsage.get_default().get_most_used()
-                .slice(0, 12)
-                .some(used => used.get_id() === app.get_id());
-        }
         if (categories[0] === '__favorites__') {
             return global.settings.get_strv('favorite-apps')
                 .includes(app.get_id());

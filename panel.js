@@ -69,7 +69,15 @@ export class PanelManager {
             x_expand: true,
             x_align: Clutter.ActorAlign.START,
         });
-        this._panel.add_child(this._taskContainer);
+        this._taskViewport = new St.ScrollView({
+            style_class: 'zorin-task-viewport',
+            hscrollbar_policy: St.PolicyType.EXTERNAL,
+            vscrollbar_policy: St.PolicyType.NEVER,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._taskViewport.add_child(this._taskContainer);
+        this._panel.add_child(this._taskViewport);
         this._taskTrailing = new St.Widget({x_expand: true, visible: false});
         this._panel.add_child(this._taskTrailing);
         this._workspaceIndicator = this._safe('workspace indicator', () =>
@@ -109,6 +117,8 @@ export class PanelManager {
                 this._updateGeometry();
                 this._syncSecondaryPanels();
             });
+        this._connect(this._themeContext, 'changed',
+            () => this._updateAppearance());
         this._connect(St.Settings.get(), 'notify::color-scheme',
             () => {
                 this._updateAppearance();
@@ -120,6 +130,7 @@ export class PanelManager {
                 this._updateAppearance();
                 if (key === 'panel-height')
                     this._syncSecondaryPanels();
+                this._updateLauncherIcon();
             });
         }
         this._connect(this._settings, 'changed::center-taskbar',
@@ -133,6 +144,7 @@ export class PanelManager {
             this._panel.translation_x = 0;
             this._panel.translation_y = 0;
             this._updateSpacing();
+            this._updateLauncherIcon();
             this._updateGeometry();
             this._statusArea?.updatePosition();
             this._syncSecondaryPanels();
@@ -163,6 +175,16 @@ export class PanelManager {
         ])
             this._connect(object, signal, () => this._queueWindowCheck());
         this._connect(this._panel, 'notify::hover', () => this._queueWindowCheck());
+        this._connect(this._statusContainer, 'notify::allocation',
+            () => this._queueCenterAdjustment());
+        this._connect(this._taskContainer, 'notify::allocation',
+            () => this._queueCenterAdjustment());
+        this._connect(this._taskTrailing, 'notify::allocation',
+            () => this._queueCenterAdjustment());
+        this._connect(this._taskViewport, 'notify::allocation',
+            () => this._queueCenterAdjustment());
+        this._connect(this._panel, 'notify::allocation',
+            () => this._queueCenterAdjustment());
         for (const key of [
             'panel-horizontal-padding',
             'panel-spacing',
@@ -211,9 +233,13 @@ export class PanelManager {
             Main.wm.removeKeybinding('menu-shortcut');
             this._shortcutAdded = false;
         }
+        for (const [object, id] of this._signals ?? [])
+            object.disconnect(id);
+        this._signals = [];
         for (const id of this._timeouts ?? [])
             GLib.source_remove(id);
         this._timeouts?.clear();
+        this._centerAdjustId = 0;
         this._destroySecondaryPanels();
         this._workspaceIndicator?.destroy();
         this._showDesktop?.destroy();
@@ -222,10 +248,6 @@ export class PanelManager {
         this._applicationsMenu?.destroy();
         this._statusArea?.disable();
         this._taskbar?.disable();
-
-        for (const [object, id] of this._signals ?? [])
-            object.disconnect(id);
-        this._signals = [];
 
         if (this._panel) {
             removeActor(this._panel);
@@ -279,15 +301,17 @@ export class PanelManager {
             return;
 
         const primary = Main.layoutManager.primaryMonitor;
+        const vertical = ['left', 'right'].includes(
+            this._settings.get_string('panel-position'));
         for (const monitor of Main.layoutManager.monitors) {
             if (monitor.index === primary?.index)
                 continue;
             const panel = new St.BoxLayout({
                 name: `zorin-style-panel-monitor-${monitor.index}`,
-                style_class: 'zorin-style-panel zorin-secondary-panel',
+                style_class: `zorin-style-panel zorin-secondary-panel${vertical
+                    ? ' zorin-panel-vertical' : ''}`,
                 reactive: true,
-                vertical: ['left', 'right'].includes(
-                    this._settings.get_string('panel-position')),
+                vertical,
             });
             applyTheme(panel, this._settings);
             const taskbar = new TaskbarManager(
@@ -417,7 +441,7 @@ export class PanelManager {
         const margin = floating ? snap(this._settings.get_int('panel-margin') * scale) : 0;
         const position = this._settings.get_string('panel-position');
         const vertical = position === 'left' || position === 'right';
-        const thickness = snap((vertical ? 160 : this._settings.get_int('panel-height')) * scale);
+        const thickness = snap(this._settings.get_int('panel-height') * scale);
         const reserved = thickness + strutMargin;
         if (vertical) {
             return {
@@ -440,7 +464,9 @@ export class PanelManager {
     }
 
     _updateSpacing() {
-        const taskPadding = this._settings.get_int('task-horizontal-padding');
+        const vertical = ['left', 'right'].includes(
+            this._settings.get_string('panel-position'));
+        const taskPadding = vertical ? 0 : this._settings.get_int('task-horizontal-padding');
         this._updateAppearance();
         this._launcher.style =
             `padding-left: ${taskPadding}px; ` +
@@ -448,8 +474,6 @@ export class PanelManager {
         this._taskContainer.style =
             `spacing: ${this._settings.get_int('task-spacing')}px;`;
         const centered = this._settings.get_boolean('center-taskbar');
-        const vertical = ['left', 'right'].includes(
-            this._settings.get_string('panel-position'));
         this._panel.vertical = vertical;
         this._taskContainer.vertical = vertical;
         this._statusContainer.vertical = vertical;
@@ -463,8 +487,17 @@ export class PanelManager {
         this._panel.set_child_at_index(this._launcher, centerLauncher ? 1 : 0);
         this._panel.set_child_at_index(this._separator, centerLauncher ? 2 : 1);
         this._separator.visible = !centerLauncher;
-        this._taskContainer.x_expand = !vertical && !centered;
-        this._taskContainer.y_expand = vertical && !centered;
+        this._taskContainer.x_expand = vertical;
+        this._taskContainer.y_expand = false;
+        this._taskViewport.x_expand = !vertical && !centered;
+        this._taskViewport.y_expand = vertical && !centered;
+        this._taskViewport.x_align = Clutter.ActorAlign.FILL;
+        this._taskViewport.y_align = vertical
+            ? Clutter.ActorAlign.FILL : Clutter.ActorAlign.CENTER;
+        this._taskViewport.hscrollbar_policy = vertical
+            ? St.PolicyType.NEVER : St.PolicyType.EXTERNAL;
+        this._taskViewport.vscrollbar_policy = vertical
+            ? St.PolicyType.EXTERNAL : St.PolicyType.NEVER;
         this._taskContainer.x_align = vertical
             ? Clutter.ActorAlign.CENTER
             : Clutter.ActorAlign.START;
@@ -473,19 +506,70 @@ export class PanelManager {
         this._taskTrailing.x_expand = !vertical;
         this._taskTrailing.y_expand = vertical;
         this._statusContainer.y_expand = !vertical;
+        this._statusContainer.x_align = vertical
+            ? Clutter.ActorAlign.CENTER
+            : Clutter.ActorAlign.END;
         this._taskLeading.visible = centered;
         this._taskTrailing.visible = centered;
         this._taskContainer.translation_x = 0;
         this._statusContainer.style =
             `spacing: ${this._settings.get_int('status-spacing')}px;`;
+        this._queueCenterAdjustment();
+    }
+
+    _queueCenterAdjustment() {
+        if (this._centerAdjustId || !this._panel)
+            return;
+        this._centerAdjustId = this._timeout(0, () => {
+            this._centerAdjustId = 0;
+            this._adjustCenter();
+        });
+    }
+
+    _adjustCenter() {
+        const centered = this._settings.get_boolean('center-taskbar');
+        const vertical = this._panel.vertical;
+        const centerLauncher = centered && !vertical &&
+            this._settings.get_boolean('center-launcher');
+        const siblings = this._panel.get_children();
+        const spacing = this._settings.get_int('panel-spacing') * getScaleFactor();
+        const otherSize = siblings.filter(actor =>
+            actor.visible && ![this._taskViewport, this._taskLeading,
+                this._taskTrailing].includes(actor))
+            .reduce((sum, actor) => sum + (vertical ? actor.height : actor.width) + spacing, 0);
+        const node = this._panel.get_theme_node();
+        const padding = vertical
+            ? node.get_vertical_padding() : node.get_horizontal_padding();
+        const available = Math.max(1, (vertical ? this._panel.height : this._panel.width) -
+            otherSize - padding);
+        const limit = Math.floor(available / getScaleFactor());
+        const viewportStyle = `${vertical ? 'max-height' : 'max-width'}: ${limit}px;`;
+        if (this._taskViewport.style !== viewportStyle)
+            this._taskViewport.style = viewportStyle;
+        let offset = 0;
+        if (centered && !vertical) {
+            const start = centerLauncher ? this._launcher.x : this._taskViewport.x;
+            const end = this._taskViewport.x + this._taskViewport.width;
+            const minOffset = this._taskLeading.x - start;
+            const next = siblings.slice(siblings.indexOf(this._taskTrailing) + 1)
+                .find(actor => actor.visible);
+            const maxOffset = (next?.x ?? this._panel.width) - spacing - end;
+            const desired = this._panel.width / 2 - (start + end) / 2;
+            offset = Math.round(Math.max(minOffset, Math.min(maxOffset, desired)));
+        }
+        this._launcher.translation_x = centerLauncher ? offset : 0;
+        this._taskViewport.translation_x = offset;
     }
 
     _updateAppearance() {
         if (!this._panel)
             return;
+        const vertical = ['left', 'right'].includes(
+            this._settings.get_string('panel-position'));
+        const padding = vertical ? 2 : this._settings.get_int('panel-horizontal-padding');
         const extraStyle =
-            `padding-left: ${this._settings.get_int('panel-horizontal-padding')}px; ` +
-            `padding-right: ${this._settings.get_int('panel-horizontal-padding')}px; ` +
+            `padding-left: ${padding}px; ` +
+            `padding-right: ${padding}px; ` +
             `spacing: ${this._settings.get_int('panel-spacing')}px;`;
         const floating = this._settings.get_boolean('panel-floating');
         const radius = this._settings.get_int('panel-radius');
@@ -515,6 +599,9 @@ export class PanelManager {
             return;
         const configured = this._settings.get_string('app-menu-icon');
         icon.icon_size = this._settings.get_int('launcher-icon-size');
+        if (['left', 'right'].includes(this._settings.get_string('panel-position')))
+            icon.icon_size = Math.min(icon.icon_size,
+                this._settings.get_int('panel-height') - 12);
         if (this._settings.get_string('app-menu-icon-style') === 'symbolic') {
             icon.icon_name = configured.endsWith('-symbolic')
                 ? configured

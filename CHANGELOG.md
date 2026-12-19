@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.0
+
+- Reuse unchanged task buttons and update focus indicators without rebuilding them.
+- Cache application catalogs and categories, invalidating on installation and favorites changes.
+- Track status indicators through signals with a slower fallback for third-party extensions.
+- Apply the same window and monitor filters to task buttons and live previews.
+- Add regression tests for task reuse, cache invalidation and dynamically added indicators.
+- Add real Mutter scale tests at 100%, 125%, 200% and mixed 150%/200% virtual monitors.
+- Extend GitHub Actions with isolated Wayland integration tests on GNOME 46.
+
+## 0.7.2
+
+- Preserve the original status actors' visibility during vertical compact mode.
+- Restore status content after repeated orientation changes without shrinking hit areas.
+- Add a headless regression test checking content restoration and actual pointer clicks.
+
+## 0.7.1
+
+- Use the configured panel thickness for side panels and compact their status indicators.
+- Center the Windows 11 task group against the screen when space permits.
+- Reset layout-related options consistently when applying a style preset.
+- Keep system controls visible when the task list overflows, with scrollable tasks.
+- Align side-panel icons and display both time and date with larger status hit areas.
+- Follow Shell themes and improve menu contrast, descriptions and scrollbars.
+
 ## 0.7.0
 
 - Rename the extension to Panel Windows Like without changing existing settings.

@@ -13,7 +13,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {getAccent, getDesktopSettings} from './appearance.js';
-import {panelSide} from './compat.js';
+import {getTaskWindows, panelSide} from './compat.js';
 import {WindowPreviewManager} from './windowPreview.js';
 
 const QUEUE_DELAY = 60;
@@ -23,7 +23,8 @@ const LAUNCHER_ENTRY_IFACE = 'com.canonical.Unity.LauncherEntry';
 const REFRESH_KEYS = [
     'icon-size', 'panel-accent-color', 'task-horizontal-padding',
     'show-running-apps', 'group-windows', 'show-window-titles',
-    'current-monitor-only', 'show-badges', 'use-system-accent',
+    'current-monitor-only', 'show-badges', 'use-system-accent', 'panel-position',
+    'panel-height',
 ];
 
 export class TaskbarManager {
@@ -33,7 +34,7 @@ export class TaskbarManager {
         this._monitorIndex = monitorIndex;
         this._appSystem = Shell.AppSystem.get_default();
         this._favorites = AppFavorites.getAppFavorites();
-        this._previews = new WindowPreviewManager(panel, settings);
+        this._previews = new WindowPreviewManager(panel, settings, monitorIndex);
         this._signals = [];
         this._windowSignals = [];
         this._geometryWindows = new Set();
@@ -123,9 +124,6 @@ export class TaskbarManager {
 
     _refresh() {
         this._cancelDrag();
-        this._previews.close();
-        this._destroyMenus();
-        this._container.destroy_all_children();
 
         const favoriteApps = this._favorites.getFavorites();
         const tracker = Shell.WindowTracker.get_default();
@@ -145,18 +143,70 @@ export class TaskbarManager {
         this._syncWindowSignals();
 
         const grouped = this._settings.get_boolean('group-windows');
+        const existing = new Set(this._container.get_children());
+        const settingsSignature = REFRESH_KEYS.map(key =>
+            this._settings.get_value(key).deepUnpack());
+        const desired = [];
         for (const [apps, favorite] of [[favoriteApps, true], [extra, false]]) {
             for (const app of apps) {
                 const windows = this._getWindows(app);
-                if (grouped || windows.length <= 1) {
-                    this._container.add_child(
-                        this._createAppButton(app, windows, favorite));
-                    continue;
+                const groups = grouped || windows.length <= 1 ? [windows]
+                    : windows.map(window => [window]);
+                for (const group of groups) {
+                    const entry = this._launcherEntries.get(app.get_id());
+                    const signature = JSON.stringify([
+                        settingsSignature, getAccent(this._settings), favorite,
+                        app.get_name(),
+                        this._settings.get_boolean('show-window-titles')
+                            ? group.map(window => window.get_title()) : [],
+                        this._settings.get_boolean('show-badges')
+                            ? [this._badgeCount(app, entry), entry?.progressVisible,
+                                entry?.progress] : [],
+                    ]);
+                    let button = [...existing].find(actor =>
+                        actor._zorinApp === app && actor._zorinSignature === signature &&
+                        actor._zorinWindows.length === group.length &&
+                        actor._zorinWindows.every((window, i) => window === group[i]));
+                    if (button) {
+                        existing.delete(button);
+                        this._updateActive(button);
+                    } else {
+                        button = this._createAppButton(app, group, favorite);
+                        button._zorinSignature = signature;
+                    }
+                    desired.push(button);
                 }
-                for (const window of windows) {
-                    this._container.add_child(
-                        this._createAppButton(app, [window], favorite));
-                }
+            }
+        }
+        for (const button of existing) {
+            this._destroyMenus(button);
+            button.destroy();
+        }
+        for (const [index, button] of desired.entries()) {
+            if (!button.get_parent())
+                this._container.insert_child_at_index(button, index);
+            else if (this._container.get_children()[index] !== button)
+                this._container.set_child_at_index(button, index);
+        }
+        const windows = new Set(desired.flatMap(button => button._zorinWindows));
+        for (const window of this._geometryWindows) {
+            if (!windows.has(window)) {
+                window.set_icon_geometry(null);
+                this._geometryWindows.delete(window);
+            }
+        }
+    }
+
+    _updateActive(button) {
+        const active = button._zorinWindows.some(window => window.has_focus());
+        button.checked = active;
+        for (const [index, indicator] of button._zorinIndicators.get_children().entries()) {
+            if (index === 0 && active) {
+                indicator.add_style_class_name('active');
+                indicator.style = `background-color: ${getAccent(this._settings)};`;
+            } else {
+                indicator.remove_style_class_name('active');
+                indicator.style = '';
             }
         }
     }
@@ -208,10 +258,16 @@ export class TaskbarManager {
         button._zorinApp = app;
         button._zorinWindows = windows;
         button._zorinFavorite = favorite;
-        const padding = this._settings.get_int('task-horizontal-padding');
+        const vertical = ['left', 'right'].includes(
+            this._settings.get_string('panel-position'));
+        const padding = vertical ? 0 : this._settings.get_int('task-horizontal-padding');
+        button.x_expand = vertical;
         button.style = `padding-left: ${padding}px; padding-right: ${padding}px;`;
 
-        const iconSize = this._settings.get_int('icon-size');
+        const iconSize = vertical
+            ? Math.min(this._settings.get_int('icon-size'),
+                this._settings.get_int('panel-height') - 12)
+            : this._settings.get_int('icon-size');
         const iconWrap = new St.Widget({
             layout_manager: new Clutter.BinLayout(),
             x_align: Clutter.ActorAlign.CENTER,
@@ -257,6 +313,7 @@ export class TaskbarManager {
             style_class: 'zorin-task-indicators',
             x_align: Clutter.ActorAlign.CENTER,
         });
+        button._zorinIndicators = indicators;
         const count = Math.min(windows.length, 3);
         for (let i = 0; i < count; i++) {
             indicators.add_child(new St.Widget({
@@ -272,11 +329,13 @@ export class TaskbarManager {
         iconColumn.add_child(indicators);
 
         const content = new St.BoxLayout({
+            x_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
         content.add_child(iconColumn);
-        if (!this._settings.get_boolean('group-windows') &&
+        if (!['left', 'right'].includes(this._settings.get_string('panel-position')) &&
+            !this._settings.get_boolean('group-windows') &&
             this._settings.get_boolean('show-window-titles') &&
             windows.length === 1) {
             const title = new St.Label({
@@ -551,13 +610,7 @@ export class TaskbarManager {
     }
 
     _getWindows(app) {
-        const monitorOnly = this._settings.get_boolean('current-monitor-only');
-        const monitor = this._monitorIndex ??
-            Main.layoutManager.primaryMonitor?.index;
-        return app.get_windows().filter(window =>
-            window.get_window_type() === Meta.WindowType.NORMAL &&
-            !window.is_skip_taskbar() &&
-            (!monitorOnly || window.get_monitor() === monitor));
+        return getTaskWindows(app, this._settings, this._monitorIndex);
     }
 
     _activate(app, windows, clickButton) {
@@ -600,7 +653,7 @@ export class TaskbarManager {
         menu.actor.hide();
         const manager = new PopupMenu.PopupMenuManager(button);
         manager.addMenu(menu);
-        this._menus.push([menu, manager]);
+        this._menus.push([menu, manager, button]);
         menu.open();
         manager.ignoreRelease();
     }
@@ -640,11 +693,13 @@ export class TaskbarManager {
             menu.addMenuItem(moveMenu);
     }
 
-    _destroyMenus() {
-        for (const [menu] of this._menus) {
+    _destroyMenus(button = null) {
+        this._menus = this._menus.filter(([menu, _manager, source]) => {
+            if (button && source !== button)
+                return true;
             menu.close();
             menu.destroy();
-        }
-        this._menus = [];
+            return false;
+        });
     }
 }

@@ -1,4 +1,6 @@
 import St from 'gi://St';
+import Meta from 'gi://Meta';
+import GObject from 'gi://GObject';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
@@ -40,6 +42,26 @@ export function removeActor(actor) {
 
 export function getScaleFactor() {
     return St.ThemeContext.get_for_stage(global.stage).scale_factor;
+}
+
+export function getTaskWindows(app, settings, monitorIndex = null) {
+    const monitor = monitorIndex ?? Main.layoutManager.primaryMonitor?.index;
+    const monitorOnly = settings.get_boolean('current-monitor-only');
+    return app.get_windows().filter(window =>
+        window.get_window_type() === Meta.WindowType.NORMAL &&
+        !window.is_skip_taskbar() &&
+        (!monitorOnly || window.get_monitor() === monitor));
+}
+
+export function watchActorChildren(actor, callback) {
+    const signals = [
+        ['child-added', 'child-removed'],
+        ['actor-added', 'actor-removed'],
+    ].find(names => names.every(name =>
+        GObject.signal_lookup(name, actor.constructor.$gtype)));
+    if (!signals)
+        throw new Error('Unsupported Clutter child-change signals');
+    return signals.map(name => [actor, actor.connect(name, callback)]);
 }
 
 export function snap(value) {

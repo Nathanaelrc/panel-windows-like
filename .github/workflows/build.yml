@@ -27,3 +27,31 @@ jobs:
           name: shell-extension
           path: dist/*.shell-extension.zip
           if-no-files-found: error
+
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scale: '1'
+            layout: single
+          - scale: '1.25'
+            layout: single
+          - scale: '2'
+            layout: single
+          - scale: '1.5'
+            layout: mixed
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install integration dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnome-shell gjs python3-gi dbus-x11 libgl1-mesa-dri
+      - name: Test isolated Wayland session
+        env:
+          TEST_SCALE: ${{ matrix.scale }}
+          TEST_LAYOUT: ${{ matrix.layout }}
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: bash tests/statusArea.test.sh

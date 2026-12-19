@@ -4,7 +4,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {snap} from './compat.js';
+import {getTaskWindows, snap} from './compat.js';
 
 const SHOW_DELAY = 180;
 const HIDE_DELAY = 160;
@@ -13,9 +13,10 @@ const PREVIEW_WIDTH = 224;
 const PREVIEW_HEIGHT = 156;
 
 export class WindowPreviewManager {
-    constructor(panel, settings) {
+    constructor(panel, settings, monitorIndex = null) {
         this._panel = panel;
         this._settings = settings;
+        this._monitorIndex = monitorIndex;
         this._showId = 0;
         this._hideId = 0;
         this._actor = null;
@@ -103,7 +104,7 @@ export class WindowPreviewManager {
     }
 
     _getWindows(app) {
-        return app.get_windows().filter(window => {
+        return getTaskWindows(app, this._settings, this._monitorIndex).filter(window => {
             const actor = window.get_compositor_private();
             return actor && !window.is_override_redirect();
         });
