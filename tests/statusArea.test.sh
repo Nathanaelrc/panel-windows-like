@@ -8,6 +8,7 @@ if [[ "${1:-}" != inner ]]; then
     trap 'rm -r -- "$test_dir"' EXIT
     mkdir -p "$test_dir/data/gnome-shell/extensions" "$test_dir/config"
     cp -a "$root" "$test_dir/data/gnome-shell/extensions/$uuid"
+    glib-compile-schemas --strict "$test_dir/data/gnome-shell/extensions/$uuid/schemas"
     sed -i '/^    enable() {/a\        global.context.unsafe_mode = true;' \
         "$test_dir/data/gnome-shell/extensions/$uuid/extension.js"
     export XDG_DATA_HOME="$test_dir/data" XDG_CONFIG_HOME="$test_dir/config"
