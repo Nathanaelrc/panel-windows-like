@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -28,6 +29,14 @@ import {applyTheme, getDesktopSettings, releaseDesktopSettings, withAlpha} from 
 import {StatusAreaManager} from './statusArea.js';
 import {TaskbarManager} from './taskbar.js';
 
+const PanelBoxLayout = GObject.registerClass(class PanelBoxLayout extends St.BoxLayout {
+    vfunc_allocate(box) {
+        super.vfunc_allocate(box);
+        // Center against the final child allocations, not a pending relayout.
+        this.onAllocated?.();
+    }
+});
+
 export class PanelManager {
     constructor(settings) {
         this._settings = settings;
@@ -43,7 +52,7 @@ export class PanelManager {
         this._themeContext = St.ThemeContext.get_for_stage(global.stage);
         this._stockPanelVisible = Main.panel.visible;
 
-        this._panel = new St.BoxLayout({
+        this._panel = new PanelBoxLayout({
             name: 'zorin-style-panel',
             style_class: 'zorin-style-panel',
             reactive: true,
@@ -104,6 +113,7 @@ export class PanelManager {
             this._taskContainer, this._panel, this._settings);
         this._statusArea = new StatusAreaManager(
             this._statusContainer, this._panel, this._settings);
+        this._panel.onAllocated = () => this._adjustCenter();
         this._updateSpacing();
 
         this._strut = new St.Widget({name: 'zorin-style-panel-strut', reactive: false});
@@ -181,14 +191,6 @@ export class PanelManager {
         ])
             this._connect(object, signal, () => this._queueWindowCheck());
         this._connect(this._panel, 'notify::hover', () => this._queueWindowCheck());
-        for (const actor of [
-            this._statusContainer, this._taskContainer, this._taskTrailing,
-            this._taskViewport, this._panel, this._launcher,
-        ]) {
-            for (const property of ['x', 'y', 'width', 'height'])
-                this._connect(actor, `notify::${property}`,
-                    () => this._queueCenterAdjustment());
-        }
         for (const key of [
             'panel-horizontal-padding',
             'panel-spacing',
@@ -233,6 +235,8 @@ export class PanelManager {
     }
 
     disable() {
+        if (this._panel)
+            this._panel.onAllocated = null;
         if (this._shortcutAdded) {
             Main.wm.removeKeybinding('menu-shortcut');
             this._shortcutAdded = false;
