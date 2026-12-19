@@ -181,16 +181,14 @@ export class PanelManager {
         ])
             this._connect(object, signal, () => this._queueWindowCheck());
         this._connect(this._panel, 'notify::hover', () => this._queueWindowCheck());
-        this._connect(this._statusContainer, 'notify::allocation',
-            () => this._queueCenterAdjustment());
-        this._connect(this._taskContainer, 'notify::allocation',
-            () => this._queueCenterAdjustment());
-        this._connect(this._taskTrailing, 'notify::allocation',
-            () => this._queueCenterAdjustment());
-        this._connect(this._taskViewport, 'notify::allocation',
-            () => this._queueCenterAdjustment());
-        this._connect(this._panel, 'notify::allocation',
-            () => this._queueCenterAdjustment());
+        for (const actor of [
+            this._statusContainer, this._taskContainer, this._taskTrailing,
+            this._taskViewport, this._panel, this._launcher,
+        ]) {
+            for (const property of ['x', 'y', 'width', 'height'])
+                this._connect(actor, `notify::${property}`,
+                    () => this._queueCenterAdjustment());
+        }
         for (const key of [
             'panel-horizontal-padding',
             'panel-spacing',
