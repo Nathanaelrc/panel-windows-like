@@ -33,7 +33,7 @@ fi
 if [[ "${TEST_LAYOUT:-single}" == mixed || "${TEST_SCALE:-1}" != 1 ]]; then
     gsettings set org.gnome.mutter experimental-features "['scale-monitor-framebuffer']"
 fi
-gnome-shell --headless --wayland "${monitors[@]}" \
+gnome-shell --mode=user --headless --wayland "${monitors[@]}" \
     --no-x11 --wayland-display "panel-status-test-$(basename "$TEST_DIR")" >"$TEST_DIR/shell.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT

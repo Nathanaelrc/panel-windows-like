@@ -207,7 +207,11 @@ export async function run(panel) {
             assert(Math.abs(groupCenter - (panel._panel.x + panel._panel.width / 2)) <= tolerance ||
                 Math.abs(launcherX - leftLimit) <= tolerance ||
                 Math.abs(groupEnd - rightLimit) <= tolerance,
-            'macOS group is neither centered nor constrained by adjacent controls');
+            `macOS group at ${edge}: start=${launcherX}, end=${groupEnd}, ` +
+                `center=${groupCenter}, panel=${panel._panel.x}/${panel._panel.width}, ` +
+                `limits=${leftLimit}/${rightLimit}, viewport=${panel._taskViewport.x}/` +
+                `${panel._taskViewport.width}/${panel._taskViewport.translation_x}, ` +
+                `buttons=${buttons.length}, scale=${scale}`);
             assert(firstX - launcherX - launcherWidth <=
                 settings.get_int('panel-spacing') *
                     St.ThemeContext.get_for_stage(global.stage).scale_factor + 3,
