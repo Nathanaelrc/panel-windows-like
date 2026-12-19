@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1
+
+- Replace the power submenu with direct icon controls and localized labels.
+- Update power action availability live and cancel queued actions on menu teardown.
+- Center the macOS launcher and applications as a single group instead of separating them.
+- Test floating macOS controls and horizontal centering across repeated edge changes.
+
 ## 0.8.0
 
 - Reuse unchanged task buttons and update focus indicators without rebuilding them.

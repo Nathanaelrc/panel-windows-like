@@ -96,6 +96,12 @@ msgstr "Configuración"
 msgid "Power"
 msgstr "Energía"
 
+msgid "Unavailable in this session"
+msgstr "No disponible en esta sesión"
+
+msgid "This action is unavailable in the current session."
+msgstr "Esta acción no está disponible en la sesión actual."
+
 #: applicationsMenu.js:578
 msgid "Search apps, files and settings"
 msgstr "Buscar aplicaciones, archivos y ajustes"

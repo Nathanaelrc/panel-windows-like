@@ -37,21 +37,26 @@ jobs:
         include:
           - scale: '1'
             layout: single
+            language: es
           - scale: '1.25'
             layout: single
+            language: en
           - scale: '2'
             layout: single
+            language: es
           - scale: '1.5'
             layout: mixed
+            language: en
     steps:
       - uses: actions/checkout@v4
       - name: Install integration dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gnome-shell gjs python3-gi dbus-x11 libgl1-mesa-dri
+          sudo apt-get install -y gnome-shell gjs gettext python3-gi dbus-x11 libgl1-mesa-dri
       - name: Test isolated Wayland session
         env:
           TEST_SCALE: ${{ matrix.scale }}
           TEST_LAYOUT: ${{ matrix.layout }}
+          TEST_LANGUAGE: ${{ matrix.language }}
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: bash tests/statusArea.test.sh

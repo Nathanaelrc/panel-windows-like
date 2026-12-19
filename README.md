@@ -22,16 +22,23 @@ for compatibility with existing installations and preferences.
 - Spanish and English localization
 - Extensively editable from Preferences, including presets and JSON profiles
 - Incremental task updates and cached application catalogs
+- Direct power controls with icons, Spanish/English labels and live availability
 
 Side panels use the configured panel height as their thickness. Their clock
 shows the time and day/month, and status indicators use centered compact icons; open an indicator to
 see its full details. Window titles are hidden on side panels. Selecting a
 style preset updates its layout settings but keeps the chosen screen edge.
+The macOS preset centers the launcher and applications together on horizontal
+panels, while keeping the clock and system controls accessible at the end.
 Centered groups stay within the space not occupied by other panel controls.
 The task list scrolls when necessary so it cannot push system controls off screen.
 System appearance follows the explicit desktop color preference, or the Shell
 theme when no preference is set. Custom colors with insufficient text contrast
 use black or white text without changing the saved preferences.
+The applications menu shows Suspend, Restart, Power Off and Log Out directly
+in its footer. Unavailable actions stay visible but disabled. Restart, shutdown
+and logout retain GNOME's confirmation dialogs; closing the menu or disabling
+the extension cancels any action that has not yet been dispatched.
 
 ## Install
 
@@ -45,19 +52,22 @@ Log out and back in if Shell does not load the new version immediately.
 
 ### Install a GitHub release
 
-Download the extension ZIP from the repository's Releases page, then run:
+Download the extension ZIP and `SHA256SUMS` from the
+[public Releases page](https://github.com/Nathanaelrc/panel-windows-like/releases/latest),
+then run from the download directory:
 
 ```bash
+sha256sum -c SHA256SUMS
 gnome-extensions install --force zorin-style-panel@tuusuario.local.shell-extension.zip
 gnome-extensions enable zorin-style-panel@tuusuario.local
 ```
 
-For the current private repository, the downloading account must have access.
-With an authenticated GitHub CLI:
+The repository and release downloads are public; no GitHub account is required.
+Download version 0.8.1 directly:
 
 ```bash
-gh release download v0.8.0 --repo Nathanaelrc/panel-windows-like \
-    --pattern '*.shell-extension.zip'
+curl -fLO https://github.com/Nathanaelrc/panel-windows-like/releases/download/v0.8.1/zorin-style-panel@tuusuario.local.shell-extension.zip
+curl -fLO https://github.com/Nathanaelrc/panel-windows-like/releases/download/v0.8.1/SHA256SUMS
 ```
 
 Only GNOME Shell 45–51 is declared supported; Cinnamon, KDE and other desktop
@@ -84,7 +94,10 @@ It checks original actor restoration, pointer clicks, task reuse, application
 cache invalidation, late indicators, window filters, panel bounds and struts.
 The fractional/mixed variants apply temporary monitor layouts to that isolated
 session and verify the actual scales reported by Mutter.
-Tests require `python3-gi` and run on GNOME 46 locally and in GitHub Actions.
+Tests require `python3-gi`, `gettext` and an `en_US.UTF-8` locale, and run on
+GNOME 46 locally and in GitHub Actions. `TEST_LANGUAGE=es` or `en` verifies
+the actual power labels, dynamic availability, pointer clicks, light/dark
+themes at the smallest menu size, and cancellation of queued actions.
 
 Nested Wayland test:
 
@@ -105,6 +118,10 @@ and the target Shell source for releases outside the currently tested GNOME 46.
 The Clutter child-change signal names are selected by introspection in
 `compat.js`. Fractional-scale geometry tests use virtual monitors; visual
 crispness on physical monitors and Shell 45, 47–51 still need separate testing.
+Power controls use Shell's `SystemActions` capability notifications and
+`activateSuspend`, `activateRestart`, `activatePowerOff`, and `activateLogout`.
+Verify those internal contracts against the target Shell source on upgrades;
+the integration tests never execute real power or logout actions.
 
 ## License
 

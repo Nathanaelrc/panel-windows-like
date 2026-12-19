@@ -751,9 +751,64 @@
     background-color: rgba(247, 248, 250, 0.3);
 }
 
-.zorin-power-menu .popup-menu-content {
-    padding: 8px;
-    border-radius: 12px;
+.zorin-power-controls {
+    padding: 10px 14px 12px;
+    spacing: 6px;
+    border-top: 1px solid rgba(37, 42, 49, 0.14);
+    color: inherit;
+}
+
+.zorin-theme-dark .zorin-power-controls {
+    border-color: rgba(247, 248, 250, 0.16);
+}
+
+.zorin-power-heading {
+    font-size: 0.85em;
+    font-weight: 600;
+    color: inherit;
+}
+
+.zorin-power-row {
+    spacing: 8px;
+}
+
+.zorin-power-button {
+    min-height: 54px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(37, 42, 49, 0.12);
+    background-color: rgba(37, 42, 49, 0.04);
+    color: inherit;
+}
+
+.zorin-power-button-content {
+    spacing: 4px;
+    font-size: 0.9em;
+}
+
+.zorin-power-button:hover,
+.zorin-power-button:focus {
+    background-color: rgba(57, 127, 196, 0.14);
+    border-color: #397fc4;
+}
+
+.zorin-power-button:active {
+    background-color: rgba(57, 127, 196, 0.23);
+}
+
+.zorin-theme-dark .zorin-power-button {
+    background-color: rgba(247, 248, 250, 0.06);
+    border-color: rgba(247, 248, 250, 0.16);
+}
+
+.zorin-theme-dark .zorin-power-button:hover,
+.zorin-theme-dark .zorin-power-button:focus {
+    background-color: rgba(98, 168, 255, 0.2);
+    border-color: #62a8ff;
+}
+
+.zorin-theme-dark .zorin-power-button:active {
+    background-color: rgba(98, 168, 255, 0.3);
 }
 
 .zorin-theme-light .zorin-panel-separator {

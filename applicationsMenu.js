@@ -8,7 +8,6 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Search from 'resource:///org/gnome/shell/ui/search.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
-import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
 import {applyTheme} from './appearance.js';
@@ -40,8 +39,8 @@ export class ApplicationsMenuManager {
         this._revealId = 0;
         this._searchCloseId = 0;
         this._isOpen = false;
-        this._powerMenu = null;
-        this._powerMenuManager = null;
+        this._powerSignals = [];
+        this._powerActionId = 0;
         this._appSystem = Shell.AppSystem.get_default();
         this._installedApps = null;
         this._categoryCache = new Map();
@@ -188,6 +187,7 @@ export class ApplicationsMenuManager {
         body.add_child(this._createAppColumn());
         this._actor.add_child(body);
         this._actor.add_child(this._systemSearch);
+        this._actor.add_child(this._createPowerControls());
 
         Main.layoutManager.uiGroup.add_child(this._overlay);
         Main.layoutManager.uiGroup.add_child(this._actor);
@@ -200,6 +200,8 @@ export class ApplicationsMenuManager {
 
     open() {
         this.prepare();
+        this._systemActions.forceUpdate();
+        this._syncPowerControls();
         Main.overview.hide();
         this._selectedCategory = CATEGORY_DEFINITIONS[0];
         this._syncCategoryStyles();
@@ -223,7 +225,10 @@ export class ApplicationsMenuManager {
             GLib.source_remove(this._revealId);
             this._revealId = 0;
         }
-        this._destroyPowerMenu();
+        if (this._powerActionId) {
+            GLib.source_remove(this._powerActionId);
+            this._powerActionId = 0;
+        }
         if (this._actor) {
             this._actor.opacity = 0;
             this._actor.reactive = false;
@@ -241,6 +246,11 @@ export class ApplicationsMenuManager {
 
     destroy() {
         this.close();
+        for (const [object, id] of this._powerSignals)
+            object.disconnect(id);
+        this._powerSignals = [];
+        this._powerButtons = [];
+        this._systemActions = null;
         this._appSystem.disconnect(this._installedSignal);
         global.settings.disconnect(this._favoritesSignal);
         this._installedApps = null;
@@ -391,10 +401,6 @@ export class ApplicationsMenuManager {
         sidebar.add_child(this._sidebarItem(
             _('Settings'), 'preferences-system-symbolic',
             () => this._openApp('org.gnome.Settings.desktop')));
-        const powerButton = this._sidebarItem(
-            _('Power'), 'system-shutdown-symbolic',
-            () => this._showPowerMenu(powerButton));
-        sidebar.add_child(powerButton);
         return sidebar;
     }
 
@@ -941,45 +947,89 @@ export class ApplicationsMenuManager {
         app?.activate();
     }
 
-    _showPowerMenu(source) {
-        this._destroyPowerMenu();
-        const actions = SystemActions.getDefault();
-        const menu = this._powerMenu =
-            new PopupMenu.PopupMenu(source, 0.0, St.Side.LEFT);
-
-        menu.actor.add_style_class_name('zorin-power-menu');
-        menu.addAction(_('Suspend'),
-            () => this._runPowerAction(actions, 'canSuspend', 'activateSuspend'));
-        menu.addAction(_('Restart…'),
-            () => this._runPowerAction(actions, 'canRestart', 'activateRestart'));
-        menu.addAction(_('Power Off…'),
-            () => this._runPowerAction(actions, 'canPowerOff', 'activatePowerOff'));
-        menu.addAction(_('Log Out…'),
-            () => this._runPowerAction(actions, 'canLogout', 'activateLogout'));
-
-        Main.layoutManager.uiGroup.add_child(menu.actor);
-        menu.actor.hide();
-        this._powerMenuManager = new PopupMenu.PopupMenuManager(source);
-        this._powerMenuManager.addMenu(menu);
-        menu.open();
-        this._powerMenuManager.ignoreRelease();
+    _createPowerControls() {
+        const section = new St.BoxLayout({
+            style_class: 'zorin-power-controls',
+            vertical: true,
+            x_expand: true,
+        });
+        section.add_child(new St.Label({
+            text: _('Power'),
+            style_class: 'zorin-power-heading',
+        }));
+        const row = new St.BoxLayout({style_class: 'zorin-power-row', x_expand: true});
+        section.add_child(row);
+        this._systemActions = SystemActions.getDefault();
+        this._powerButtons = [];
+        const definitions = [
+            [_('Suspend'), 'media-playback-pause-symbolic', 'canSuspend',
+                'can-suspend', 'activateSuspend'],
+            [_('Restart…'), 'system-reboot-symbolic', 'canRestart',
+                'can-restart', 'activateRestart'],
+            [_('Power Off…'), 'system-shutdown-symbolic', 'canPowerOff',
+                'can-power-off', 'activatePowerOff'],
+            [_('Log Out…'), 'system-log-out-symbolic', 'canLogout',
+                'can-logout', 'activateLogout'],
+        ];
+        for (const [label, icon, capability, property, method] of definitions) {
+            const button = new St.Button({
+                style_class: 'zorin-power-button',
+                accessible_name: label,
+                can_focus: true,
+                x_expand: true,
+                track_hover: true,
+            });
+            const content = new St.BoxLayout({
+                vertical: true,
+                style_class: 'zorin-power-button-content',
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            content.add_child(new St.Icon({
+                icon_name: icon,
+                icon_size: 22,
+                x_align: Clutter.ActorAlign.CENTER,
+            }));
+            content.add_child(new St.Label({
+                text: label,
+                x_align: Clutter.ActorAlign.CENTER,
+            }));
+            button.child = content;
+            button.connect('clicked', () =>
+                this._runPowerAction(this._systemActions, capability, method));
+            row.add_child(button);
+            this._powerButtons.push({button, capability, label});
+            this._powerSignals.push([this._systemActions,
+                this._systemActions.connect(`notify::${property}`,
+                    () => this._syncPowerControls())]);
+        }
+        this._syncPowerControls();
+        return section;
     }
 
-    _destroyPowerMenu() {
-        if (this._powerMenu) {
-            this._powerMenu.close();
-            this._powerMenu.destroy();
-            this._powerMenu = null;
+    _syncPowerControls() {
+        for (const {button, capability, label} of this._powerButtons ?? []) {
+            const available = this._systemActions[capability];
+            button.reactive = available;
+            button.can_focus = available;
+            button.opacity = available ? 255 : 110;
+            button.accessible_name = available
+                ? label : `${label}: ${_('Unavailable in this session')}`;
         }
-        this._powerMenuManager = null;
     }
 
     _runPowerAction(actions, capability, method) {
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+        if (this._powerActionId)
+            return;
+        this._powerActionId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._powerActionId = 0;
+            if (!actions[capability]) {
+                this._syncPowerControls();
+                Main.notify(_('Power'), _('This action is unavailable in the current session.'));
+                return GLib.SOURCE_REMOVE;
+            }
             this.close();
-            actions.forceUpdate();
-            if (actions[capability])
-                actions[method]();
+            actions[method]();
             return GLib.SOURCE_REMOVE;
         });
     }

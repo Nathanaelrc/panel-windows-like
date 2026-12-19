@@ -9,10 +9,17 @@ if [[ "${1:-}" != inner ]]; then
     mkdir -p "$test_dir/data/gnome-shell/extensions" "$test_dir/config"
     cp -a "$root" "$test_dir/data/gnome-shell/extensions/$uuid"
     glib-compile-schemas --strict "$test_dir/data/gnome-shell/extensions/$uuid/schemas"
+    for language in en es; do
+        locale_dir="$test_dir/data/gnome-shell/extensions/$uuid/locale/$language/LC_MESSAGES"
+        mkdir -p "$locale_dir"
+        msgfmt --check -o "$locale_dir/zorin-style-panel.mo" "$root/po/$language.po"
+    done
     sed -i '/^    enable() {/a\        global.context.unsafe_mode = true;' \
         "$test_dir/data/gnome-shell/extensions/$uuid/extension.js"
     export XDG_DATA_HOME="$test_dir/data" XDG_CONFIG_HOME="$test_dir/config"
     export GSETTINGS_BACKEND=keyfile TEST_DIR="$test_dir"
+    export TEST_LANGUAGE="${TEST_LANGUAGE:-en}"
+    export LANGUAGE="$TEST_LANGUAGE" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
     dbus-run-session -- bash "$root/tests/statusArea.test.sh" inner
     exit
 fi
@@ -75,11 +82,20 @@ eval_shell "global.testExtension=Main.extensionManager.lookup('$uuid').stateObj;
 eval_shell "global.performanceDone=false;
     import('file://$TEST_DIR/data/gnome-shell/extensions/$uuid/tests/performance.test.js')
         .then(async t=>{await t.run(global.testExtension._panelManager);global.performanceDone=true})
-        .catch(error=>{global.performanceFailure=error.stack}); true"
-sleep 1
+        .catch(error=>{global.performanceFailure=error.message+'; '+error.stack}); true"
+for attempt in {1..20}; do
+    result=$(gdbus call --session --dest org.gnome.Shell \
+        --object-path /org/gnome/Shell --method org.gnome.Shell.Eval \
+        'Boolean(global.performanceDone || global.performanceFailure)')
+    if [[ "$result" == "(true, 'true')" ]]; then
+        break
+    fi
+    sleep 0.3
+done
 eval_shell "(()=>{if(!global.performanceDone)
     throw Error(global.performanceFailure||'performance tests did not complete');return true})()"
 echo "performance: task reuse, menu cache, monitor filtering and late indicators ok"
+echo "power: localized icons, live availability, clicks, themes and cancellation ok ($TEST_LANGUAGE)"
 if [[ "${TEST_LAYOUT:-single}" == mixed ]]; then
     eval_shell "global.testExtension._settings.set_boolean('show-secondary-monitors',true);true"
 fi

@@ -99,6 +99,12 @@ msgstr "Settings"
 msgid "Power"
 msgstr "Power"
 
+msgid "Unavailable in this session"
+msgstr "Unavailable in this session"
+
+msgid "This action is unavailable in the current session."
+msgstr "This action is unavailable in the current session."
+
 #: applicationsMenu.js:578
 msgid "Search apps, files and settings"
 msgstr "Search apps, files and settings"
