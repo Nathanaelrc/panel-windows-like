@@ -2,6 +2,9 @@
 
 ## 0.8.1
 
+- Add a working-directory-independent installer for Ubuntu, Debian and Fedora.
+- Support newer box orientation and scroll-view child APIs through compatibility helpers.
+- Make partial startup cleanup safe and preserve the original startup error.
 - Replace the power submenu with direct icon controls and localized labels.
 - Update power action availability live and cancel queued actions on menu teardown.
 - Center the macOS launcher and applications as a single group instead of separating them.

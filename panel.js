@@ -10,10 +10,14 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {
     addPanelChrome,
     addStrutChrome,
+    boxLayoutProps,
+    getBoxVertical,
     getScaleFactor,
     removeActor,
     setChromeStruts,
     setStockPanelStruts,
+    setBoxVertical,
+    setScrollChild,
     snap,
 } from './compat.js';
 import {ShowDesktopButton, WorkspaceIndicator} from './panelExtras.js';
@@ -76,7 +80,7 @@ export class PanelManager {
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._taskViewport.add_child(this._taskContainer);
+        setScrollChild(this._taskViewport, this._taskContainer);
         this._panel.add_child(this._taskViewport);
         this._taskTrailing = new St.Widget({x_expand: true, visible: false});
         this._panel.add_child(this._taskTrailing);
@@ -311,7 +315,7 @@ export class PanelManager {
                 style_class: `zorin-style-panel zorin-secondary-panel${vertical
                     ? ' zorin-panel-vertical' : ''}`,
                 reactive: true,
-                vertical,
+                ...boxLayoutProps(vertical),
             });
             applyTheme(panel, this._settings);
             const taskbar = new TaskbarManager(
@@ -474,9 +478,9 @@ export class PanelManager {
         this._taskContainer.style =
             `spacing: ${this._settings.get_int('task-spacing')}px;`;
         const centered = this._settings.get_boolean('center-taskbar');
-        this._panel.vertical = vertical;
-        this._taskContainer.vertical = vertical;
-        this._statusContainer.vertical = vertical;
+        setBoxVertical(this._panel, vertical);
+        setBoxVertical(this._taskContainer, vertical);
+        setBoxVertical(this._statusContainer, vertical);
         if (vertical)
             this._panel.add_style_class_name('zorin-panel-vertical');
         else
@@ -528,7 +532,7 @@ export class PanelManager {
 
     _adjustCenter() {
         const centered = this._settings.get_boolean('center-taskbar');
-        const vertical = this._panel.vertical;
+        const vertical = getBoxVertical(this._panel);
         const centerLauncher = centered && !vertical &&
             this._settings.get_boolean('center-launcher');
         const siblings = this._panel.get_children();

@@ -42,6 +42,24 @@ the extension cancels any action that has not yet been dispatched.
 
 ## Install
 
+From a source checkout on Ubuntu, Debian or Fedora:
+
+```bash
+git clone https://github.com/Nathanaelrc/panel-windows-like.git
+cd panel-windows-like
+bash scripts/install.sh
+```
+
+For an existing checkout, run `git pull --ff-only` first. The installer can also
+be run as `bash install.sh` from `scripts/`: it resolves the source directory
+itself, installs missing build dependencies with `sudo`, builds the ZIP and
+installs it for your desktop user. Do not run the entire script with `sudo`.
+It preserves existing enabled extensions and settings. Log out and back in
+after installation; a selected extension with state `ERROR` is not running.
+GNOME Shell 45–51 is required, independently of the distribution version.
+
+To build and install manually:
+
 ```bash
 ./scripts/package.sh .
 gnome-extensions install --force zorin-style-panel@tuusuario.local.shell-extension.zip
@@ -80,6 +98,7 @@ validation against their Shell build and installed extensions.
 glib-compile-schemas --strict --dry-run schemas
 for po_file in po/*.po; do msgfmt --check -o /dev/null "$po_file"; done
 gjs -m tests/quickActions.test.js
+bash tests/install.test.sh
 bash tests/statusArea.test.sh
 TEST_SCALE=1.25 bash tests/statusArea.test.sh
 TEST_SCALE=2 bash tests/statusArea.test.sh
@@ -122,6 +141,9 @@ Power controls use Shell's `SystemActions` capability notifications and
 `activateSuspend`, `activateRestart`, `activatePowerOff`, and `activateLogout`.
 Verify those internal contracts against the target Shell source on upgrades;
 the integration tests never execute real power or logout actions.
+Box layout orientation and scroll-view child attachment use capability helpers
+for older Shell releases and the newer `orientation`/`set_child` APIs.
+Startup cleanup preserves the original error if teardown also fails.
 
 ## License
 

@@ -1,9 +1,34 @@
 import St from 'gi://St';
+import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import GObject from 'gi://GObject';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
+
+export function boxLayoutProps(vertical = false) {
+    if ('orientation' in St.BoxLayout.prototype) {
+        return {orientation: vertical
+            ? Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL};
+    }
+    return {vertical};
+}
+
+export function setBoxVertical(box, vertical) {
+    Object.assign(box, boxLayoutProps(vertical));
+}
+
+export function getBoxVertical(box) {
+    return 'orientation' in box
+        ? box.orientation === Clutter.Orientation.VERTICAL : box.vertical;
+}
+
+export function setScrollChild(scroll, child) {
+    if (typeof scroll.set_child === 'function')
+        scroll.set_child(child);
+    else
+        scroll.add_child(child);
+}
 
 // Shell 45-51 keeps these chrome methods, but their parameter set is internal.
 // Recheck LayoutManager.trackChrome() in Looking Glass/source after Shell updates.

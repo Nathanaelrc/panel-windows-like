@@ -9,7 +9,11 @@ export default class ZorinStylePanelExtension extends Extension {
         try {
             this._panelManager.enable();
         } catch (error) {
-            this._panelManager.disable();
+            try {
+                this._panelManager.disable();
+            } catch (cleanupError) {
+                logError(cleanupError, 'Panel Windows Like: startup cleanup failed');
+            }
             this._panelManager = null;
             this._settings = null;
             throw error;

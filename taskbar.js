@@ -13,7 +13,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {getAccent, getDesktopSettings} from './appearance.js';
-import {getTaskWindows, panelSide} from './compat.js';
+import {boxLayoutProps, getTaskWindows, panelSide} from './compat.js';
 import {WindowPreviewManager} from './windowPreview.js';
 
 const QUEUE_DELAY = 60;
@@ -303,7 +303,7 @@ export class TaskbarManager {
         }
 
         const iconColumn = new St.BoxLayout({
-            vertical: true,
+            ...boxLayoutProps(true),
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });

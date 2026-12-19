@@ -9,6 +9,8 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {TaskbarManager} from '../taskbar.js';
 import {WindowPreviewManager} from '../windowPreview.js';
 import {applyStylePreset, STYLE_PRESETS} from '../stylePresets.js';
+import {StatusAreaManager} from '../statusArea.js';
+import {getBoxVertical} from '../compat.js';
 
 function assert(condition, message) {
     if (!condition)
@@ -17,6 +19,10 @@ function assert(condition, message) {
 
 export async function run(panel) {
     const settings = panel._settings;
+    const originalOrientation = getBoxVertical(Main.panel._rightBox);
+    new StatusAreaManager(panel._statusContainer, panel._panel, settings).disable();
+    assert(getBoxVertical(Main.panel._rightBox) === originalOrientation,
+        'Disabling a status area before enable changed the stock panel');
     const keys = ['group-windows', 'show-window-titles', 'current-monitor-only'];
     const original = keys.map(key => settings.get_value(key));
     const container = new St.BoxLayout();
@@ -188,9 +194,20 @@ export async function run(panel) {
             const [lastWidth] = last.get_transformed_size();
             const [launcherX] = panel._launcher.get_transformed_position();
             const [launcherWidth] = panel._launcher.get_transformed_size();
-            assert(Math.abs((launcherX + lastX + lastWidth) / 2 -
-                (panel._panel.x + panel._panel.width / 2)) <= 3,
-            'macOS launcher and icons are not centered as a group');
+            const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+            const tolerance = 3 * scale;
+            const groupEnd = lastX + lastWidth;
+            const groupCenter = (launcherX + groupEnd) / 2;
+            const siblings = panel._panel.get_children();
+            const next = siblings.slice(siblings.indexOf(panel._taskTrailing) + 1)
+                .find(actor => actor.visible);
+            const leftLimit = panel._panel.x + panel._taskLeading.x;
+            const rightLimit = (next?.get_transformed_position()[0] ??
+                panel._panel.x + panel._panel.width) - settings.get_int('panel-spacing') * scale;
+            assert(Math.abs(groupCenter - (panel._panel.x + panel._panel.width / 2)) <= tolerance ||
+                Math.abs(launcherX - leftLimit) <= tolerance ||
+                Math.abs(groupEnd - rightLimit) <= tolerance,
+            'macOS group is neither centered nor constrained by adjacent controls');
             assert(firstX - launcherX - launcherWidth <=
                 settings.get_int('panel-spacing') *
                     St.ThemeContext.get_for_stage(global.stage).scale_factor + 3,

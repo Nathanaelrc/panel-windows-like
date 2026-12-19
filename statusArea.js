@@ -5,7 +5,10 @@ import GObject from 'gi://GObject';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {getDesktopSettings, getPalette, isDarkColor} from './appearance.js';
-import {offsetBoxPointer, panelSide, watchActorChildren} from './compat.js';
+import {
+    boxLayoutProps, getBoxVertical, offsetBoxPointer, panelSide,
+    setBoxVertical, watchActorChildren,
+} from './compat.js';
 
 // These boxes belong to Panel's internal layout. Reparenting existing actors
 // preserves extension indicators and their menus; verify box names in Shell 45-51.
@@ -15,6 +18,7 @@ export class StatusAreaManager {
         this._panel = panel;
         this._settings = settings;
         this._moved = [];
+        this._menuSides = [];
         this._menuConnections = [];
         this._menuFixes = new Set();
         this._menuStates = new Map();
@@ -30,7 +34,7 @@ export class StatusAreaManager {
     enable() {
         this._menuSides = [];
         this._leftVisible = Main.panel._leftBox.visible;
-        this._rightVertical = Main.panel._rightBox.vertical;
+        this._rightVertical = getBoxVertical(Main.panel._rightBox);
         for (const actor of [Main.panel._rightBox]) {
             const parent = actor.get_parent();
             if (!parent)
@@ -166,7 +170,10 @@ export class StatusAreaManager {
         }
         this._clockContainer?.destroy();
         this._clockContainer = null;
-        Main.panel._rightBox.vertical = this._rightVertical;
+        if (this._rightVertical !== undefined) {
+            setBoxVertical(Main.panel._rightBox, this._rightVertical);
+            this._rightVertical = undefined;
+        }
         this._moved = [];
         if (this._leftVisible !== undefined) {
             Main.panel._leftBox.visible = this._leftVisible;
@@ -331,7 +338,7 @@ export class StatusAreaManager {
     updatePosition() {
         const position = this._settings.get_string('panel-position');
         const vertical = position === 'left' || position === 'right';
-        Main.panel._rightBox.vertical = vertical;
+        setBoxVertical(Main.panel._rightBox, vertical);
         this._syncIndicatorGeometry();
         if (vertical)
             this._syncCompactIndicators();
@@ -410,7 +417,7 @@ export class StatusAreaManager {
             }
             if (key === 'dateMenu') {
                 state.replacement = new St.BoxLayout({
-                    vertical: true,
+                    ...boxLayoutProps(true),
                     x_expand: true,
                     x_align: Clutter.ActorAlign.CENTER,
                     y_align: Clutter.ActorAlign.CENTER,
@@ -481,7 +488,7 @@ export class StatusAreaManager {
                 if (key === 'quickSettings' && icons.length) {
                     state.replacement.destroy();
                     state.replacement = new St.BoxLayout({
-                        vertical: true,
+                        ...boxLayoutProps(true),
                         style_class: 'zorin-compact-system-grid',
                         x_expand: true,
                         x_align: Clutter.ActorAlign.CENTER,

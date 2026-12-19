@@ -18,6 +18,7 @@ if [[ "${1:-}" != inner ]]; then
         "$test_dir/data/gnome-shell/extensions/$uuid/extension.js"
     export XDG_DATA_HOME="$test_dir/data" XDG_CONFIG_HOME="$test_dir/config"
     export GSETTINGS_BACKEND=keyfile TEST_DIR="$test_dir"
+    export GIO_USE_VFS=local
     export TEST_LANGUAGE="${TEST_LANGUAGE:-en}"
     export LANGUAGE="$TEST_LANGUAGE" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
     dbus-run-session -- bash "$root/tests/statusArea.test.sh" inner

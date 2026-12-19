@@ -11,6 +11,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
 import {applyTheme} from './appearance.js';
+import {boxLayoutProps, setScrollChild} from './compat.js';
 import {parseQuickAction} from './quickActions.js';
 
 const N_ = x => x;
@@ -150,7 +151,7 @@ export class ApplicationsMenuManager {
         this._actor = new St.BoxLayout({
             name: 'zorin-app-menu',
             style_class: 'zorin-app-menu',
-            vertical: true,
+            ...boxLayoutProps(true),
             reactive: true,
             can_focus: true,
         });
@@ -359,8 +360,8 @@ export class ApplicationsMenuManager {
             hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC,
             y_expand: true,
-            child,
         });
+        setScrollChild(scroll, child);
         if (styleClass === 'zorin-sidebar-scroll')
             this._sidebarScroll = scroll;
         else
@@ -371,7 +372,7 @@ export class ApplicationsMenuManager {
     _createSidebar() {
         const sidebar = this._sidebar = new St.BoxLayout({
             style_class: 'zorin-app-menu-sidebar',
-            vertical: true,
+            ...boxLayoutProps(true),
             y_expand: true,
         });
         const locations = [
@@ -448,7 +449,7 @@ export class ApplicationsMenuManager {
     _createCategories() {
         const container = this._categories = new St.BoxLayout({
             style_class: 'zorin-app-menu-categories',
-            vertical: true,
+            ...boxLayoutProps(true),
         });
         this._categoryButtons = [];
         for (const definition of CATEGORY_DEFINITIONS) {
@@ -490,13 +491,13 @@ export class ApplicationsMenuManager {
     _createAppColumn() {
         const column = this._appColumn = new St.BoxLayout({
             style_class: 'zorin-app-menu-app-column',
-            vertical: true,
+            ...boxLayoutProps(true),
             x_expand: true,
             y_expand: true,
         });
         this._appList = new St.BoxLayout({
             style_class: 'zorin-app-list',
-            vertical: true,
+            ...boxLayoutProps(true),
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
         });
@@ -506,8 +507,8 @@ export class ApplicationsMenuManager {
             vscrollbar_policy: St.PolicyType.AUTOMATIC,
             x_expand: true,
             y_expand: true,
-            child: this._appList,
         });
+        setScrollChild(scroll, this._appList);
         this._systemSearch = new Search.SearchResultsView();
         this._systemSearch.add_style_class_name('zorin-system-search');
         // Shell providers can complete after the view is destroyed. Guard its
@@ -817,7 +818,7 @@ export class ApplicationsMenuManager {
         iconBin.set_child(this._createApplicationIcon(appInfo));
         box.add_child(iconBin);
         const text = new St.BoxLayout({
-            vertical: true,
+            ...boxLayoutProps(true),
             x_expand: true,
             y_expand: false,
             y_align: Clutter.ActorAlign.CENTER,
@@ -950,7 +951,7 @@ export class ApplicationsMenuManager {
     _createPowerControls() {
         const section = new St.BoxLayout({
             style_class: 'zorin-power-controls',
-            vertical: true,
+            ...boxLayoutProps(true),
             x_expand: true,
         });
         section.add_child(new St.Label({
@@ -980,7 +981,7 @@ export class ApplicationsMenuManager {
                 track_hover: true,
             });
             const content = new St.BoxLayout({
-                vertical: true,
+                ...boxLayoutProps(true),
                 style_class: 'zorin-power-button-content',
                 x_align: Clutter.ActorAlign.CENTER,
                 y_align: Clutter.ActorAlign.CENTER,

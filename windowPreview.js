@@ -4,7 +4,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {getTaskWindows, snap} from './compat.js';
+import {boxLayoutProps, getTaskWindows, snap} from './compat.js';
 
 const SHOW_DELAY = 180;
 const HIDE_DELAY = 160;
@@ -117,7 +117,7 @@ export class WindowPreviewManager {
             reactive: true,
         });
         const content = new St.BoxLayout({
-            vertical: true,
+            ...boxLayoutProps(true),
             x_expand: true,
             y_expand: true,
         });
