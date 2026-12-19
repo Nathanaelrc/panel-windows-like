@@ -11,9 +11,11 @@ import {
     addPanelChrome,
     addStrutChrome,
     boxLayoutProps,
+    cancelBeforeRedraw,
     getBoxVertical,
     getScaleFactor,
     removeActor,
+    scheduleBeforeRedraw,
     setChromeStruts,
     setStockPanelStruts,
     setBoxVertical,
@@ -243,6 +245,8 @@ export class PanelManager {
         for (const id of this._timeouts ?? [])
             GLib.source_remove(id);
         this._timeouts?.clear();
+        if (this._centerAdjustId)
+            cancelBeforeRedraw(this._centerAdjustId);
         this._centerAdjustId = 0;
         this._destroySecondaryPanels();
         this._workspaceIndicator?.destroy();
@@ -524,9 +528,10 @@ export class PanelManager {
     _queueCenterAdjustment() {
         if (this._centerAdjustId || !this._panel)
             return;
-        this._centerAdjustId = this._timeout(0, () => {
+        this._centerAdjustId = scheduleBeforeRedraw(() => {
             this._centerAdjustId = 0;
             this._adjustCenter();
+            return GLib.SOURCE_REMOVE;
         });
     }
 
@@ -548,8 +553,11 @@ export class PanelManager {
             otherSize - padding);
         const limit = Math.floor(available / getScaleFactor());
         const viewportStyle = `${vertical ? 'max-height' : 'max-width'}: ${limit}px;`;
-        if (this._taskViewport.style !== viewportStyle)
+        if (this._taskViewport.style !== viewportStyle) {
             this._taskViewport.style = viewportStyle;
+            this._queueCenterAdjustment();
+            return;
+        }
         let offset = 0;
         if (centered && !vertical) {
             const start = centerLauncher ? this._launcher.x : this._taskViewport.x;

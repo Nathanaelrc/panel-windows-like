@@ -81,11 +81,11 @@ gnome-extensions enable zorin-style-panel@tuusuario.local
 ```
 
 The repository and release downloads are public; no GitHub account is required.
-Download version 0.8.1 directly:
+Download version 0.8.2 directly:
 
 ```bash
-curl -fLO https://github.com/Nathanaelrc/panel-windows-like/releases/download/v0.8.1/zorin-style-panel@tuusuario.local.shell-extension.zip
-curl -fLO https://github.com/Nathanaelrc/panel-windows-like/releases/download/v0.8.1/SHA256SUMS
+curl -fLO https://github.com/Nathanaelrc/panel-windows-like/releases/download/v0.8.2/zorin-style-panel@tuusuario.local.shell-extension.zip
+curl -fLO https://github.com/Nathanaelrc/panel-windows-like/releases/download/v0.8.2/SHA256SUMS
 ```
 
 Only GNOME Shell 45–51 is declared supported; Cinnamon, KDE and other desktop

@@ -30,6 +30,14 @@ export function setScrollChild(scroll, child) {
         scroll.add_child(child);
 }
 
+export function scheduleBeforeRedraw(callback) {
+    return global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, callback);
+}
+
+export function cancelBeforeRedraw(id) {
+    global.compositor.get_laters().remove(id);
+}
+
 // Shell 45-51 keeps these chrome methods, but their parameter set is internal.
 // Recheck LayoutManager.trackChrome() in Looking Glass/source after Shell updates.
 export function setStockPanelStruts(enabled) {
