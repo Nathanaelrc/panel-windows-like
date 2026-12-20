@@ -562,18 +562,15 @@ export async function run(panel, featuresOnly = false) {
             /bluetooth/.test(icon.icon_name ?? '') ||
             /Bluetooth/.test(icon.accessible_name ?? ''));
         assert(quickGrid instanceof St.BoxLayout &&
-            quickRows.length === 4 &&
-            quickIcons.length >= 4 &&
-            battery?.get_children().length === 2 &&
-            network?.accessible_name &&
-            bluetooth?.accessible_name,
-        'Side panel quick settings did not keep dynamic system icons');
+            quickGrid.visible &&
+            getBoxVertical(quickGrid),
+        'Side panel quick settings did not preserve the real vertical indicator content');
         const quickHeight = quickGrid.get_transformed_size()[1] /
             St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const clock = panel._statusArea._clockContainer;
         const [, quickY] = quickGrid.get_transformed_position();
         const [, clockY] = clock.get_transformed_position();
-        assert(quickHeight >= 92 && quickHeight <= 100 &&
+        assert(quickHeight >= 32 && quickHeight <= 40 &&
             (!clock.mapped || quickY + quickHeight <= clockY ||
                 quickY >= clockY + clock.height),
         'Vertical Quick Settings overlap the clock or stay in the old 36 px box');

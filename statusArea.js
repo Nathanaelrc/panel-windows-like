@@ -576,9 +576,7 @@ export class StatusAreaManager {
             const height = vertical
                 ? (key === 'dateMenu'
                     ? 44
-                    : key === 'quickSettings'
-                        ? 96
-                        : 36)
+                    : 36)
                 : this._settings.get_int('panel-height') - 8;
             const pixels = height * scale;
             if (indicator.height !== pixels)
@@ -808,26 +806,21 @@ export class StatusAreaManager {
                         return GLib.SOURCE_CONTINUE;
                     });
             } else {
-                const icons = [];
-                const collectIcons = (actor, root = false) => {
-                    if (!root && !actor.visible)
-                        return;
-                    if (actor instanceof St.Icon && (actor.gicon || actor.icon_name))
-                        icons.push(actor);
-                    for (const child of actor.get_children())
-                        collectIcons(child);
-                };
-                for (const child of children)
-                    collectIcons(child, true);
-                const copyIcon = (source, size) => {
-                    const copy = new St.Icon({icon_size: size});
-                    for (const property of ['gicon', 'icon-name', 'visible']) {
-                        state.bindings.push(source.bind_property(property,
-                            copy, property, GObject.BindingFlags.SYNC_CREATE));
-                    }
-                    return copy;
-                };
-                const icon = icons[0];
+                if (key === 'quickSettings') {
+                    setBoxVertical(state.originals, true);
+                    state.originals.visible = true;
+                    state.originals.style = 'spacing: 4px;';
+                    state.replacement = state.originals;
+                    state.wrapper.add_child(state.replacement);
+                    indicator.add_child(state.wrapper);
+                    state.destroyId = indicator.connect('destroy', () => {
+                        this._compact.delete(indicator);
+                    });
+                    this._compact.set(indicator, state);
+                    continue;
+                }
+                const icon = indicator.container?.get_first_child?.() ||
+                    children.find(child => child instanceof St.Icon) || null;
                 const iconName = key.startsWith('sysmonitor@')
                         ? 'utilities-system-monitor-symbolic'
                         : icon?.icon_name || 'application-x-executable-symbolic';
@@ -843,99 +836,6 @@ export class StatusAreaManager {
                     for (const property of ['gicon', 'icon-name']) {
                         state.bindings.push(icon.bind_property(property,
                             state.replacement, property, GObject.BindingFlags.SYNC_CREATE));
-                    }
-                }
-                if (key === 'quickSettings') {
-                    state.replacement.destroy();
-                    state.replacement = new St.BoxLayout({
-                        ...boxLayoutProps(true),
-                        style_class: 'zorin-compact-system-grid',
-                        x_expand: true,
-                        y_expand: true,
-                        x_align: Clutter.ActorAlign.CENTER,
-                        y_align: Clutter.ActorAlign.CENTER,
-                    });
-                    state.replacement.style =
-                        'spacing: 4px; min-height: 96px; max-height: 96px;';
-                    state.wrapper.style =
-                        'min-height: 96px; max-height: 96px;';
-                    const namesFor = source => [
-                        source.icon_name ?? '',
-                        ...(source.gicon?.get_names?.() ?? []),
-                    ].filter(Boolean).join(' ').toLocaleLowerCase();
-                    const byRole = role => icons.find(source => {
-                        const names = namesFor(source);
-                        if (role === 'network')
-                            return /network|wifi|wireless|wired|vpn/.test(names);
-                        if (role === 'volume')
-                            return /audio-volume|microphone/.test(names);
-                        if (role === 'battery')
-                            return /battery|power/.test(names);
-                        if (role === 'bluetooth')
-                            return /bluetooth/.test(names);
-                        return false;
-                    });
-                    const fallbackNames = [
-                        'network-wireless-signal-excellent-symbolic',
-                        'audio-volume-high-symbolic',
-                        'battery-full-symbolic',
-                        'bluetooth-active-symbolic',
-                    ];
-                    const roles = ['network', 'volume', 'battery', 'bluetooth'];
-                    for (const role of roles) {
-                        const source = byRole(role);
-                        if (role === 'network') {
-                            const network = new St.Icon({
-                                icon_name: 'network-offline-symbolic',
-                                icon_size: 20,
-                                x_align: Clutter.ActorAlign.CENTER,
-                                y_align: Clutter.ActorAlign.CENTER,
-                            });
-                            state.replacement.add_child(network);
-                            this._watchCompactNetwork(network, state);
-                        } else if (role === 'bluetooth') {
-                            const bluetooth = new St.Icon({
-                                icon_name: 'bluetooth-disabled-symbolic',
-                                icon_size: 20,
-                                x_align: Clutter.ActorAlign.CENTER,
-                                y_align: Clutter.ActorAlign.CENTER,
-                            });
-                            state.replacement.add_child(bluetooth);
-                            this._watchCompactBluetooth(bluetooth, state);
-                        } else if (role === 'battery') {
-                            const battery = new St.BoxLayout({
-                                ...boxLayoutProps(true),
-                                style_class: 'zorin-battery-indicator',
-                                x_align: Clutter.ActorAlign.CENTER,
-                                y_align: Clutter.ActorAlign.CENTER,
-                            });
-                            const icon = new St.Icon({
-                                icon_name: source
-                                    ? source.icon_name || 'battery-full-symbolic'
-                                    : 'battery-full-symbolic',
-                                icon_size: 16,
-                                x_align: Clutter.ActorAlign.CENTER,
-                            });
-                            if (source?.gicon)
-                                icon.gicon = source.gicon;
-                            battery.add_child(icon);
-                            const label = new St.Label({
-                                style_class: 'zorin-battery-label',
-                                text: '',
-                                x_align: Clutter.ActorAlign.CENTER,
-                            });
-                            battery.add_child(label);
-                            state.replacement.add_child(battery);
-                            this._watchCompactBattery(icon, label, state);
-                        } else {
-                            state.replacement.add_child(source
-                                ? copyIcon(source, 16)
-                                : new St.Icon({
-                                    icon_name: 'audio-volume-high-symbolic',
-                                    icon_size: 20,
-                                    x_align: Clutter.ActorAlign.CENTER,
-                                }));
-                        }
                     }
                 }
             }
@@ -987,12 +887,14 @@ export class StatusAreaManager {
             if (state.bluetoothProxy && state.bluetoothSignal)
                 state.bluetoothProxy.disconnect(state.bluetoothSignal);
             for (const binding of state.bindings)
-                binding.unbind();
+                binding?.unbind();
             indicator.remove_child(state.wrapper);
-            state.replacement.destroy();
+            if (state.replacement !== state.originals)
+                state.replacement.destroy();
             for (const [child, childState] of state.children) {
                 child.disconnect(childState.destroyId);
-                state.originals.remove_child(child);
+                if (child.get_parent() === state.originals)
+                    state.originals.remove_child(child);
                 indicator.add_child(child);
             }
             state.wrapper.destroy();
