@@ -577,7 +577,7 @@ export class StatusAreaManager {
                 ? (key === 'dateMenu'
                     ? 44
                     : key === 'quickSettings'
-                        ? 64
+                        ? 82
                         : 36)
                 : this._settings.get_int('panel-height') - 8;
             const pixels = height * scale;
@@ -856,9 +856,9 @@ export class StatusAreaManager {
                         y_align: Clutter.ActorAlign.CENTER,
                     });
                     state.replacement.style =
-                        'spacing: 0; min-height: 64px; max-height: 64px;';
+                        'spacing: 2px; min-height: 82px; max-height: 82px;';
                     state.wrapper.style =
-                        'min-height: 64px; max-height: 64px;';
+                        'min-height: 82px; max-height: 82px;';
                     const namesFor = source => [
                         source.icon_name ?? '',
                         ...(source.gicon?.get_names?.() ?? []),
@@ -919,8 +919,14 @@ export class StatusAreaManager {
                             if (source?.gicon)
                                 icon.gicon = source.gicon;
                             battery.add_child(icon);
+                            const label = new St.Label({
+                                style_class: 'zorin-battery-label',
+                                text: '',
+                                x_align: Clutter.ActorAlign.CENTER,
+                            });
+                            battery.add_child(label);
                             state.replacement.add_child(battery);
-                            this._watchCompactBattery(icon, null, state);
+                            this._watchCompactBattery(icon, label, state);
                         } else {
                             state.replacement.add_child(source
                                 ? copyIcon(source, 16)
