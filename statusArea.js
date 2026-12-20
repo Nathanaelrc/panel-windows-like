@@ -577,7 +577,7 @@ export class StatusAreaManager {
                 ? (key === 'dateMenu'
                     ? 44
                     : key === 'quickSettings'
-                        ? 82
+                        ? 96
                         : 36)
                 : this._settings.get_int('panel-height') - 8;
             const pixels = height * scale;
@@ -856,9 +856,9 @@ export class StatusAreaManager {
                         y_align: Clutter.ActorAlign.CENTER,
                     });
                     state.replacement.style =
-                        'spacing: 2px; min-height: 82px; max-height: 82px;';
+                        'spacing: 4px; min-height: 96px; max-height: 96px;';
                     state.wrapper.style =
-                        'min-height: 82px; max-height: 82px;';
+                        'min-height: 96px; max-height: 96px;';
                     const namesFor = source => [
                         source.icon_name ?? '',
                         ...(source.gicon?.get_names?.() ?? []),
@@ -887,7 +887,7 @@ export class StatusAreaManager {
                         if (role === 'network') {
                             const network = new St.Icon({
                                 icon_name: 'network-offline-symbolic',
-                                icon_size: 16,
+                                icon_size: 20,
                                 x_align: Clutter.ActorAlign.CENTER,
                                 y_align: Clutter.ActorAlign.CENTER,
                             });
@@ -896,7 +896,7 @@ export class StatusAreaManager {
                         } else if (role === 'bluetooth') {
                             const bluetooth = new St.Icon({
                                 icon_name: 'bluetooth-disabled-symbolic',
-                                icon_size: 16,
+                                icon_size: 20,
                                 x_align: Clutter.ActorAlign.CENTER,
                                 y_align: Clutter.ActorAlign.CENTER,
                             });
@@ -913,7 +913,7 @@ export class StatusAreaManager {
                                 icon_name: source
                                     ? source.icon_name || 'battery-full-symbolic'
                                     : 'battery-full-symbolic',
-                                icon_size: 14,
+                                icon_size: 16,
                                 x_align: Clutter.ActorAlign.CENTER,
                             });
                             if (source?.gicon)
@@ -932,7 +932,7 @@ export class StatusAreaManager {
                                 ? copyIcon(source, 16)
                                 : new St.Icon({
                                     icon_name: 'audio-volume-high-symbolic',
-                                    icon_size: 16,
+                                    icon_size: 20,
                                     x_align: Clutter.ActorAlign.CENTER,
                                 }));
                         }

@@ -573,7 +573,7 @@ export async function run(panel, featuresOnly = false) {
         const clock = panel._statusArea._clockContainer;
         const [, quickY] = quickGrid.get_transformed_position();
         const [, clockY] = clock.get_transformed_position();
-        assert(quickHeight >= 78 && quickHeight <= 86 &&
+        assert(quickHeight >= 92 && quickHeight <= 100 &&
             (!clock.mapped || quickY + quickHeight <= clockY ||
                 quickY >= clockY + clock.height),
         'Vertical Quick Settings overlap the clock or stay in the old 36 px box');

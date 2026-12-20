@@ -158,14 +158,14 @@
 }
 
 .zorin-panel-vertical .zorin-compact-system-grid {
-    min-height: 82px;
-    max-height: 82px;
-    spacing: 2px;
+    min-height: 96px;
+    max-height: 96px;
+    spacing: 4px;
 }
 
 .zorin-panel-vertical .zorin-compact-system-grid > StIcon,
 .zorin-panel-vertical .zorin-battery-indicator {
-    min-height: 18px;
+    min-height: 22px;
 }
 
 .zorin-battery-indicator {
@@ -173,7 +173,7 @@
 }
 
 .zorin-battery-label {
-    font-size: 9px;
+    font-size: 10px;
     font-weight: bold;
     text-align: center;
 }
