@@ -577,7 +577,7 @@ export class StatusAreaManager {
                 ? (key === 'dateMenu'
                     ? 44
                     : key === 'quickSettings'
-                        ? 72
+                        ? 64
                         : 36)
                 : this._settings.get_int('panel-height') - 8;
             const pixels = height * scale;
@@ -716,7 +716,8 @@ export class StatusAreaManager {
             icon.accessible_name = charging
                 ? `Charging ${Math.round(percentage)} percent`
                 : `${Math.round(percentage)} percent`;
-            label.text = `${Math.round(percentage)}%`;
+            if (label)
+                label.text = `${Math.round(percentage)}%`;
         };
         try {
             const proxy = Gio.DBusProxy.new_for_bus_sync(
@@ -854,7 +855,10 @@ export class StatusAreaManager {
                         x_align: Clutter.ActorAlign.CENTER,
                         y_align: Clutter.ActorAlign.CENTER,
                     });
-                    state.wrapper.style = 'min-height: 72px; max-height: 72px;';
+                    state.replacement.style =
+                        'spacing: 0; min-height: 64px; max-height: 64px;';
+                    state.wrapper.style =
+                        'min-height: 64px; max-height: 64px;';
                     const namesFor = source => [
                         source.icon_name ?? '',
                         ...(source.gicon?.get_names?.() ?? []),
@@ -909,20 +913,14 @@ export class StatusAreaManager {
                                 icon_name: source
                                     ? source.icon_name || 'battery-full-symbolic'
                                     : 'battery-full-symbolic',
-                                icon_size: 16,
+                                icon_size: 14,
                                 x_align: Clutter.ActorAlign.CENTER,
                             });
                             if (source?.gicon)
                                 icon.gicon = source.gicon;
-                            const label = new St.Label({
-                                style_class: 'zorin-battery-label',
-                                text: '',
-                                x_align: Clutter.ActorAlign.CENTER,
-                            });
                             battery.add_child(icon);
-                            battery.add_child(label);
                             state.replacement.add_child(battery);
-                            this._watchCompactBattery(icon, label, state);
+                            this._watchCompactBattery(icon, null, state);
                         } else {
                             state.replacement.add_child(source
                                 ? copyIcon(source, 16)

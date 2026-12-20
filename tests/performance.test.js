@@ -564,7 +564,7 @@ export async function run(panel, featuresOnly = false) {
         assert(quickGrid instanceof St.BoxLayout &&
             quickRows.length === 4 &&
             quickIcons.length >= 4 &&
-            battery?.get_children().length === 2 &&
+            battery?.get_children().length === 1 &&
             network?.accessible_name &&
             bluetooth?.accessible_name,
         'Side panel quick settings did not keep dynamic system icons');
@@ -573,7 +573,7 @@ export async function run(panel, featuresOnly = false) {
         const clock = panel._statusArea._clockContainer;
         const [, quickY] = quickGrid.get_transformed_position();
         const [, clockY] = clock.get_transformed_position();
-        assert(quickHeight >= 68 && quickHeight <= 76 &&
+        assert(quickHeight >= 60 && quickHeight <= 68 &&
             (!clock.mapped || quickY + quickHeight <= clockY ||
                 quickY >= clockY + clock.height),
         'Vertical Quick Settings overlap the clock or stay in the old 36 px box');
