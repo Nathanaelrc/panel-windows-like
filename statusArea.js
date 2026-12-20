@@ -582,6 +582,116 @@ export class StatusAreaManager {
         }
     }
 
+    _watchCompactNetwork(icon, state) {
+        const update = () => {
+            if (!state.networkProxy)
+                return;
+            const nmState = state.networkProxy.get_cached_property('State')?.unpack();
+            if (nmState === 70) {
+                const primary = state.networkProxy
+                    .get_cached_property('PrimaryConnection')?.unpack();
+                if (primary && primary !== '/') {
+                    try {
+                        const active = Gio.DBusProxy.new_for_bus_sync(
+                            Gio.BusType.SYSTEM,
+                            Gio.DBusProxyFlags.NONE,
+                            null,
+                            'org.freedesktop.NetworkManager',
+                            primary,
+                            'org.freedesktop.NetworkManager.Connection.Active',
+                            null);
+                        const type = active.get_cached_property('Type')?.unpack();
+                        icon.icon_name = type === '802-11-wireless'
+                            ? 'network-wireless-signal-excellent-symbolic'
+                            : type === '802-3-ethernet'
+                                ? 'network-wired-symbolic'
+                                : 'network-transmit-receive-symbolic';
+                        icon.accessible_name = type === '802-11-wireless'
+                            ? _('Wireless connected')
+                            : _('Network connected');
+                        return;
+                    } catch {
+                        icon.icon_name = 'network-wired-symbolic';
+                        return;
+                    }
+                }
+                icon.icon_name = 'network-wired-symbolic';
+                icon.accessible_name = _('Network connected');
+            } else if (nmState === 50 || nmState === 60) {
+                icon.icon_name = 'network-transmit-receive-symbolic';
+                icon.accessible_name = _('Network connecting');
+            } else {
+                icon.icon_name = 'network-offline-symbolic';
+                icon.accessible_name = _('Network disconnected');
+            }
+        };
+        try {
+            const proxy = Gio.DBusProxy.new_for_bus_sync(
+                Gio.BusType.SYSTEM,
+                Gio.DBusProxyFlags.NONE,
+                null,
+                'org.freedesktop.NetworkManager',
+                '/org/freedesktop/NetworkManager',
+                'org.freedesktop.NetworkManager',
+                null);
+            state.networkProxy = proxy;
+            state.networkSignal = proxy.connect(
+                'g-properties-changed', () => update());
+            state.networkTimer = GLib.timeout_add_seconds(
+                GLib.PRIORITY_DEFAULT, 10, () => {
+                    update();
+                    return GLib.SOURCE_CONTINUE;
+                });
+            update();
+        } catch (error) {
+            icon.icon_name = 'network-offline-symbolic';
+            icon.accessible_name = _('Network unavailable');
+            logError(error, 'Zorin Style Panel: NetworkManager unavailable');
+        }
+    }
+
+    _watchCompactBluetooth(icon, state) {
+        const update = () => {
+            if (!state.bluetoothProxy)
+                return;
+            const powered = state.bluetoothProxy
+                .get_cached_property('Powered')?.unpack();
+            const discovering = state.bluetoothProxy
+                .get_cached_property('Discovering')?.unpack();
+            icon.icon_name = powered
+                ? (discovering
+                    ? 'bluetooth-active-symbolic'
+                    : 'bluetooth-active-symbolic')
+                : 'bluetooth-disabled-symbolic';
+            icon.accessible_name = powered
+                ? _('Bluetooth on')
+                : _('Bluetooth off');
+        };
+        try {
+            const proxy = Gio.DBusProxy.new_for_bus_sync(
+                Gio.BusType.SYSTEM,
+                Gio.DBusProxyFlags.NONE,
+                null,
+                'org.bluez',
+                '/org/bluez/hci0',
+                'org.bluez.Adapter1',
+                null);
+            state.bluetoothProxy = proxy;
+            state.bluetoothSignal = proxy.connect(
+                'g-properties-changed', () => update());
+            state.bluetoothTimer = GLib.timeout_add_seconds(
+                GLib.PRIORITY_DEFAULT, 10, () => {
+                    update();
+                    return GLib.SOURCE_CONTINUE;
+                });
+            update();
+        } catch (error) {
+            icon.icon_name = 'bluetooth-disabled-symbolic';
+            icon.accessible_name = _('Bluetooth unavailable');
+            logError(error, 'Zorin Style Panel: BlueZ unavailable');
+        }
+    }
+
     _watchCompactBattery(icon, label, state) {
         const update = () => {
             if (!state.batteryProxy)
@@ -770,7 +880,23 @@ export class StatusAreaManager {
                         for (let slot = i; slot < i + 2; slot++) {
                             const role = roles[slot];
                             const source = byRole(role);
-                            if (role === 'battery') {
+                            if (role === 'network') {
+                                const network = new St.Icon({
+                                    icon_name: 'network-offline-symbolic',
+                                    icon_size: 16,
+                                    x_align: Clutter.ActorAlign.CENTER,
+                                });
+                                row.add_child(network);
+                                this._watchCompactNetwork(network, state);
+                            } else if (role === 'bluetooth') {
+                                const bluetooth = new St.Icon({
+                                    icon_name: 'bluetooth-disabled-symbolic',
+                                    icon_size: 16,
+                                    x_align: Clutter.ActorAlign.CENTER,
+                                });
+                                row.add_child(bluetooth);
+                                this._watchCompactBluetooth(bluetooth, state);
+                            } else if (role === 'battery') {
                                 const battery = new St.BoxLayout({
                                     ...boxLayoutProps(true),
                                     style_class: 'zorin-battery-indicator',
@@ -818,7 +944,17 @@ export class StatusAreaManager {
                     GLib.source_remove(state.batteryTimer);
                 if (state.batteryProxy && state.batterySignal)
                     state.batteryProxy.disconnect(state.batterySignal);
+                if (state.networkTimer)
+                    GLib.source_remove(state.networkTimer);
+                if (state.networkProxy && state.networkSignal)
+                    state.networkProxy.disconnect(state.networkSignal);
+                if (state.bluetoothTimer)
+                    GLib.source_remove(state.bluetoothTimer);
+                if (state.bluetoothProxy && state.bluetoothSignal)
+                    state.bluetoothProxy.disconnect(state.bluetoothSignal);
                 state.batteryProxy = null;
+                state.networkProxy = null;
+                state.bluetoothProxy = null;
                 this._compact.delete(indicator);
             });
             this._compact.set(indicator, state);
@@ -832,6 +968,18 @@ export class StatusAreaManager {
                 GLib.source_remove(state.clockTimer);
             if (state.clockSignal)
                 state.clockSettings.disconnect(state.clockSignal);
+            if (state.batteryTimer)
+                GLib.source_remove(state.batteryTimer);
+            if (state.batteryProxy && state.batterySignal)
+                state.batteryProxy.disconnect(state.batterySignal);
+            if (state.networkTimer)
+                GLib.source_remove(state.networkTimer);
+            if (state.networkProxy && state.networkSignal)
+                state.networkProxy.disconnect(state.networkSignal);
+            if (state.bluetoothTimer)
+                GLib.source_remove(state.bluetoothTimer);
+            if (state.bluetoothProxy && state.bluetoothSignal)
+                state.bluetoothProxy.disconnect(state.bluetoothSignal);
             for (const binding of state.bindings)
                 binding.unbind();
             indicator.remove_child(state.wrapper);

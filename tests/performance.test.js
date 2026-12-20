@@ -555,10 +555,18 @@ export async function run(panel, featuresOnly = false) {
         const battery = quickActors.find(actor =>
             actor instanceof St.BoxLayout &&
             actor.has_style_class_name('zorin-battery-indicator'));
+        const network = quickIcons.find(icon =>
+            /network|wireless|wired/.test(icon.icon_name ?? '') ||
+            /Network/.test(icon.accessible_name ?? ''));
+        const bluetooth = quickIcons.find(icon =>
+            /bluetooth/.test(icon.icon_name ?? '') ||
+            /Bluetooth/.test(icon.accessible_name ?? ''));
         assert(quickGrid instanceof St.BoxLayout &&
             quickRows.length === 2 &&
             quickIcons.length >= 4 &&
-            battery?.get_children().length === 2,
+            battery?.get_children().length === 2 &&
+            network?.accessible_name &&
+            bluetooth?.accessible_name,
         'Side panel quick settings did not keep dynamic system icons');
         panel._statusArea._trayButton.emit('clicked', 1);
         await wait();
