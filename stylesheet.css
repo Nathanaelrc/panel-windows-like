@@ -195,13 +195,13 @@
     color: inherit;
 }
 
-.zorin-status-container #panelCenter,
-.zorin-panel-vertical .zorin-status-container #panelRight {
+.zorin-status-container #panelCenter {
     spacing: 6px;
 }
 
-/* Hidden GNOME buttons leave zero-width containers that still count for spacing. */
-.zorin-status-container #panelRight {
+/* Hidden GNOME buttons leave zero-size containers that still count for spacing. */
+.zorin-status-container #panelRight,
+.zorin-panel-vertical .zorin-status-container #panelRight {
     spacing: 0;
 }
 

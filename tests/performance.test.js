@@ -508,6 +508,24 @@ export async function run(panel, featuresOnly = false) {
     await wait();
     try {
         settings.set_string('panel-position', 'left');
+        await wait();
+        const trayIcon = panel._statusArea._trayButton.get_child();
+        const visibleIcons = [];
+        const collect = actor => {
+            if (!actor.mapped)
+                return;
+            if (actor instanceof St.Icon && actor !== trayIcon)
+                visibleIcons.push(actor);
+            actor.get_children().forEach(collect);
+        };
+        collect(Main.panel._rightBox);
+        const [, trayY] = trayIcon.get_transformed_position();
+        const trayBottom = trayY + trayIcon.get_transformed_size()[1];
+        const firstY = Math.min(...visibleIcons.map(icon => icon.get_transformed_position()[1]));
+        const verticalGap = (firstY - trayBottom) /
+            St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        assert(visibleIcons.length > 0 && verticalGap >= 0 && verticalGap <= 22,
+            `Side panel gap between the tray arrow and first system icon: ${verticalGap}px (expected 0–22px)`);
         Main.panel.addToStatusArea('panel-performance-test', indicator);
         await wait();
         assert(panel._statusArea._compact.has(indicator) &&
