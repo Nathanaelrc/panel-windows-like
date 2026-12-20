@@ -18,6 +18,17 @@ git clone --depth 1 https://github.com/Nathanaelrc/panel-windows-like.git "$WORK
 rm -rf "$EXTENSION_DIR"
 mkdir -p "$EXTENSION_DIR"
 cp -a "$WORK_DIR"/. "$EXTENSION_DIR/"
+
+mkdir -p \
+    /usr/share/backgrounds/hadassaos \
+    /usr/share/pixmaps \
+    /etc/skel/Pictures/Wallpapers
+install -Dm644 "$WORK_DIR/assets/hadassaos-logo.png" \
+    /usr/share/pixmaps/hadassaos-logo.png
+install -Dm644 "$WORK_DIR/assets/wallpapers/"*.png \
+    /usr/share/backgrounds/hadassaos/
+cp -a "$WORK_DIR/assets/wallpapers/." \
+    /etc/skel/Pictures/Wallpapers/
 rm -rf "$WORK_DIR"
 
 glib-compile-schemas "$EXTENSION_DIR/schemas"
@@ -39,6 +50,11 @@ idle-delay=uint32 300
 
 [org/gnome/desktop/peripherals/touchpad]
 tap-to-click=true
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/hadassaos/hadassaos-desierto.png'
+picture-uri-dark='file:///usr/share/backgrounds/hadassaos/hadassaos-desierto.png'
+picture-options='zoom'
 
 [org/gnome/shell]
 enabled-extensions=['zorin-style-panel@tuusuario.local']
