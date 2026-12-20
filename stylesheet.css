@@ -158,9 +158,9 @@
 }
 
 .zorin-panel-vertical .zorin-compact-system-grid {
-    min-height: 34px;
-    max-height: 34px;
-    spacing: 2px;
+    min-height: 120px;
+    max-height: 120px;
+    spacing: 6px;
 }
 
 .zorin-panel-vertical .zorin-compact-system-grid > StIcon,

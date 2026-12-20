@@ -576,7 +576,9 @@ export class StatusAreaManager {
             const height = vertical
                 ? (key === 'dateMenu'
                     ? 44
-                    : 36)
+                    : key === 'quickSettings'
+                        ? 120
+                        : 36)
                 : this._settings.get_int('panel-height') - 8;
             const pixels = height * scale;
             if (indicator.height !== pixels)
@@ -809,7 +811,9 @@ export class StatusAreaManager {
                 if (key === 'quickSettings') {
                     setBoxVertical(state.originals, true);
                     state.originals.visible = true;
-                    state.originals.style = 'spacing: 4px;';
+                    state.originals.style = 'spacing: 6px;';
+                    state.wrapper.style =
+                        'min-height: 120px; max-height: 120px;';
                     state.replacement = state.originals;
                     state.wrapper.add_child(state.replacement);
                     indicator.add_child(state.wrapper);

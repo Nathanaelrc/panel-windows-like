@@ -380,8 +380,8 @@ export async function run(panel, featuresOnly = false) {
         const primary = Main.layoutManager.primaryMonitor;
         const secondary = panel._secondaryPanels[0];
         const statusGroup = panel._statusArea._statusGroup;
-        const clock = panel._statusArea._clockContainer;
-        assert(statusGroup.contains(Main.panel._rightBox) && statusGroup.contains(clock) &&
+        const compactClock = panel._statusArea._clockContainer;
+        assert(statusGroup.contains(Main.panel._rightBox) && statusGroup.contains(compactClock) &&
             statusGroup.get_theme_node().get_background_color().alpha > 0,
         'Clock and system icons do not share a tinted background');
         const idleTint = statusGroup.get_theme_node().get_background_color().alpha;
@@ -565,15 +565,15 @@ export async function run(panel, featuresOnly = false) {
             quickGrid.visible &&
             getBoxVertical(quickGrid),
         'Side panel quick settings did not preserve the real vertical indicator content');
-        const quickHeight = quickGrid.get_transformed_size()[1] /
+        const compactQuickHeight = quickGrid.get_transformed_size()[1] /
             St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const clock = panel._statusArea._clockContainer;
+        const compactClock = panel._statusArea._clockContainer;
         const [, quickY] = quickGrid.get_transformed_position();
-        const [, clockY] = clock.get_transformed_position();
-        assert(quickHeight >= 32 && quickHeight <= 40 &&
-            (!clock.mapped || quickY + quickHeight <= clockY ||
-                quickY >= clockY + clock.height),
-        'Vertical Quick Settings overlap the clock or stay in the old 36 px box');
+        const [, clockY] = compactClock.get_transformed_position();
+        assert(compactQuickHeight >= 116 && compactQuickHeight <= 124 &&
+            (!compactClock.mapped || quickY + compactQuickHeight <= clockY ||
+                quickY >= clockY + compactClock.height),
+        'Vertical Quick Settings overlap the clock or have insufficient spacing');
         panel._statusArea._trayButton.emit('clicked', 1);
         await wait();
         const trayMenu = panel._statusArea._trayMenu;
