@@ -568,6 +568,15 @@ export async function run(panel, featuresOnly = false) {
             network?.accessible_name &&
             bluetooth?.accessible_name,
         'Side panel quick settings did not keep dynamic system icons');
+        const quickHeight = quickGrid.get_transformed_size()[1] /
+            St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const clock = panel._statusArea._clockContainer;
+        const [, quickY] = quickGrid.get_transformed_position();
+        const [, clockY] = clock.get_transformed_position();
+        assert(quickHeight >= 68 && quickHeight <= 76 &&
+            (!clock.mapped || quickY + quickHeight <= clockY ||
+                quickY >= clockY + clock.height),
+        'Vertical Quick Settings overlap the clock or stay in the old 36 px box');
         panel._statusArea._trayButton.emit('clicked', 1);
         await wait();
         const trayMenu = panel._statusArea._trayMenu;

@@ -158,6 +158,8 @@
 }
 
 .zorin-panel-vertical .zorin-compact-system-grid {
+    min-height: 72px;
+    max-height: 72px;
     spacing: 0;
 }
 

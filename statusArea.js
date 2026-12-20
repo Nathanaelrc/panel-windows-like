@@ -574,7 +574,11 @@ export class StatusAreaManager {
                 this._indicatorGeometry.set(indicator, state);
             }
             const height = vertical
-                ? (key === 'dateMenu' ? 44 : 36)
+                ? (key === 'dateMenu'
+                    ? 44
+                    : key === 'quickSettings'
+                        ? 72
+                        : 36)
                 : this._settings.get_int('panel-height') - 8;
             const pixels = height * scale;
             if (indicator.height !== pixels)
@@ -846,9 +850,11 @@ export class StatusAreaManager {
                         ...boxLayoutProps(true),
                         style_class: 'zorin-compact-system-grid',
                         x_expand: true,
+                        y_expand: true,
                         x_align: Clutter.ActorAlign.CENTER,
                         y_align: Clutter.ActorAlign.CENTER,
                     });
+                    state.wrapper.style = 'min-height: 72px; max-height: 72px;';
                     const namesFor = source => [
                         source.icon_name ?? '',
                         ...(source.gicon?.get_names?.() ?? []),
