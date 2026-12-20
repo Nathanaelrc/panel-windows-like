@@ -262,6 +262,11 @@
       <summary>Show desktop button</summary>
       <description>Show a button at the panel edge that minimizes windows on the active workspace.</description>
     </key>
+    <key name="hide-dock-with-panel" type="b">
+      <default>true</default>
+      <summary>Hide the GNOME dock</summary>
+      <description>Temporarily disable Dock and Desktop Icons extensions while the panel is enabled.</description>
+    </key>
     <key name="show-workspace-indicator" type="b">
       <default>false</default>
       <summary>Workspace indicator</summary>

@@ -582,6 +582,12 @@ msgstr "Botón Mostrar escritorio"
 msgid "Restore the same windows when pressed again."
 msgstr "Restaura las mismas ventanas al pulsarlo de nuevo."
 
+msgid "Hide the GNOME dock"
+msgstr "Ocultar el dock de GNOME"
+
+msgid "Disable Dock and Desktop Icons extensions while this panel is enabled."
+msgstr "Desactiva las extensiones Dock e Iconos del Escritorio mientras este panel esté activo."
+
 #: prefs.js:174
 msgid "Workspace indicator"
 msgstr "Indicador de área de trabajo"

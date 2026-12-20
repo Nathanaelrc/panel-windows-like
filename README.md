@@ -9,6 +9,7 @@ A Windows 11–style taskbar and applications menu for **GNOME Shell 45–51**.
 - Applications menu with categories, search, files and `www:` Google search
 - Window previews, badges, overflow button and show-desktop button
 - System tray, clock and quick settings with the GNOME accent color
+- Automatically hides the GNOME Dock and Desktop Icons while this panel is active
 - Auto-hide, dynamic transparency, light/dark/custom themes and fonts
 - English and Spanish
 

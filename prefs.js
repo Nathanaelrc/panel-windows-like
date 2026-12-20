@@ -193,6 +193,9 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
             settings, 'show-desktop-button', _('Show desktop button'),
             _('Restore the same windows when pressed again.')));
         behavior.add(this._switchRow(
+            settings, 'hide-dock-with-panel', _('Hide the GNOME dock'),
+            _('Disable Dock and Desktop Icons extensions while this panel is enabled.')));
+        behavior.add(this._switchRow(
             settings, 'show-workspace-indicator', _('Workspace indicator'),
             _('Click for Overview. Scroll or press Page Up or Page Down to change workspace.')));
         behavior.add(this._shortcutRow(

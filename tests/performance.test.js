@@ -31,6 +31,29 @@ function wait() {
 
 export async function run(panel, featuresOnly = false) {
     const settings = panel._settings;
+    try {
+        const rectBefore = panel._panel.get_transformed_size();
+        panel._recoverAfterResume();
+        await wait();
+        assert(panel._panel.visible && panel._panel.reactive &&
+            panel._panel.opacity === 255 &&
+            panel._panel.get_parent() === Main.layoutManager.uiGroup &&
+            panel._strut.get_parent() === Main.layoutManager.uiGroup &&
+            panel._panel.get_transformed_size().every(Number.isFinite),
+        'The panel was not visibly recovered after suspend/resume');
+        assert(rectBefore.every(Number.isFinite),
+        'The panel geometry was invalid before resume recovery');
+    } finally {
+        for (const id of panel._resumeTimeouts)
+            GLib.source_remove(id);
+        panel._resumeTimeouts.clear();
+    }
+    assert(panel._isDockExtension('ding@rastersoft.com') &&
+        panel._isDockExtension('dash-to-dock@example.com') &&
+        panel._isDockExtension('ubuntu-dock@ubuntu.com') &&
+        !panel._isDockExtension('dash-to-panel@example.com') &&
+        !panel._isDockExtension('test-extension@local'),
+    'GNOME Dock and Desktop Icons detection included the wrong extensions');
     const scanRoot = GLib.dir_make_tmp('zorin-file-search-XXXXXX');
     try {
         for (const path of ['Docs/Informe Café.txt', '.private/informe cafe.txt', 'other.txt']) {
@@ -508,6 +531,31 @@ export async function run(panel, featuresOnly = false) {
     await wait();
     try {
         settings.set_string('panel-position', 'left');
+        await wait();
+        const quickState = panel._statusArea._compact.get(
+            Main.panel.statusArea.quickSettings);
+        const quickGrid = quickState?.replacement;
+        const quickRows = quickGrid instanceof St.BoxLayout
+            ? quickGrid.get_children() : [];
+        const quickIcons = quickRows.flatMap(row => row.get_children());
+        assert(quickGrid instanceof St.BoxLayout &&
+            quickRows.length === 2 &&
+            quickIcons.length === 4 &&
+            quickIcons.every(icon => icon instanceof St.Icon),
+        'Side panel quick settings did not keep a stable 2x2 icon grid');
+        panel._statusArea._trayButton.emit('clicked', 1);
+        await wait();
+        const trayMenu = panel._statusArea._trayMenu;
+        const trayActor = trayMenu.box ?? trayMenu._boxPointer ?? trayMenu.actor;
+        const [panelX] = panel._panel.get_transformed_position();
+        const [trayX] = trayActor.get_transformed_position();
+        const panelWidth = panel._panel.get_transformed_size()[0];
+        const trayGap = (trayX - panelX - panelWidth) /
+            St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        assert(trayMenu.isOpen && trayGap >= 10 &&
+            trayGap <= 14,
+        'Tray shortcuts did not keep the native-style separation from a vertical panel');
+        trayMenu.close(0);
         await wait();
         const trayIcon = panel._statusArea._trayButton.get_child();
         const visibleIcons = [];

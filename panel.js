@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -64,6 +65,9 @@ export class PanelManager {
         this._checkId = 0;
         this._windowSignals = new Map();
         this._secondaryPanels = [];
+        this._dockExtensionsHidden = [];
+        this._sleepSubscription = 0;
+        this._resumeTimeouts = new Set();
         this._themeContext = St.ThemeContext.get_for_stage(global.stage);
         this._stockPanelVisible = Main.panel.visible;
 
@@ -172,6 +176,10 @@ export class PanelManager {
         });
         this._connect(this._settings, 'changed::show-secondary-monitors',
             () => this._syncSecondaryPanels());
+        this._connect(this._settings, 'changed::hide-dock-with-panel',
+            () => this._settings.get_boolean('hide-dock-with-panel')
+                ? this._suppressDockExtensions()
+                : this._restoreDockExtensions());
         this._connect(this._settings, 'changed::panel-autohide',
             () => this._configureAutohide());
         this._connect(this._settings, 'changed::dynamic-transparency',
@@ -245,13 +253,19 @@ export class PanelManager {
         this._stockPanelStrutsChanged = true;
         setStockPanelStruts(false);
         Main.panel.hide();
+        this._suppressDockExtensions();
         this._configureAutohide();
         this._queueWindowCheck();
         this._syncSecondaryPanels();
+        this._watchSystemSleep();
     }
 
     disable() {
         this._destroyPanelMenu();
+        this._unwatchSystemSleep();
+        for (const id of this._resumeTimeouts ?? [])
+            GLib.source_remove(id);
+        this._resumeTimeouts?.clear();
         if (this._panel)
             this._panel.onAllocated = null;
         if (this._shortcutAdded) {
@@ -293,6 +307,8 @@ export class PanelManager {
             this._stockPanelStrutsChanged = false;
         }
 
+        this._restoreDockExtensions();
+
         // Restore the stock panel exactly to the state it had before enable.
         // This avoids making the stock panel visible when another mode or
         // extension intentionally kept it hidden.
@@ -317,6 +333,119 @@ export class PanelManager {
             logError(error, `Zorin Style Panel: ${name} failed`);
             return null;
         }
+    }
+
+    _watchSystemSleep() {
+        if (this._sleepSubscription)
+            return;
+        try {
+            this._sleepSubscription = Gio.DBus.system.signal_subscribe(
+                'org.freedesktop.login1',
+                'org.freedesktop.login1.Manager',
+                'PrepareForSleep',
+                '/org/freedesktop/login1',
+                null,
+                Gio.DBusSignalFlags.NONE,
+                (_connection, _sender, _object, _interfaceName, _signal, parameters) => {
+                    const preparing = parameters.deepUnpack()[0];
+                    if (preparing) {
+                        this._applicationsMenu?.close();
+                        this._destroyPanelMenu();
+                        for (const id of this._resumeTimeouts)
+                            GLib.source_remove(id);
+                        this._resumeTimeouts.clear();
+                    } else {
+                        this._recoverAfterResume();
+                    }
+                });
+        } catch (error) {
+            logError(error, 'Zorin Style Panel: sleep recovery subscription failed');
+            this._sleepSubscription = 0;
+        }
+    }
+
+    _unwatchSystemSleep() {
+        if (!this._sleepSubscription)
+            return;
+        Gio.DBus.system.signal_unsubscribe(this._sleepSubscription);
+        this._sleepSubscription = 0;
+    }
+
+    _recoverAfterResume() {
+        if (!this._panel)
+            return;
+        for (const id of this._resumeTimeouts)
+            GLib.source_remove(id);
+        this._resumeTimeouts.clear();
+        for (const delay of [50, 250, 750, 1500]) {
+            const id = this._timeout(delay, () => {
+                this._resumeTimeouts.delete(id);
+                if (!this._panel)
+                    return;
+                if (this._panel.get_parent() !== Main.layoutManager.uiGroup)
+                    addPanelChrome(this._panel, false);
+                if (this._strut?.get_parent() !== Main.layoutManager.uiGroup)
+                    addStrutChrome(this._strut);
+                this._panel.opacity = 255;
+                this._panel.reactive = true;
+                this._panel.show();
+                setStockPanelStruts(false);
+                Main.panel.hide();
+                if (this._settings.get_boolean('hide-dock-with-panel'))
+                    this._suppressDockExtensions();
+                this._updateGeometry();
+                this._updateAppearance();
+                this._updateSpacing();
+                this._syncSecondaryPanels();
+                this._statusArea?.updatePosition();
+                this._statusArea?.updateTheme();
+                this._statusArea?._queueStatusSync();
+                this._taskbar?.setAvailableSize(
+                    this._taskViewport?.width ?? this._panel.width);
+                this._taskbar?._queueRefresh();
+                this._queueWindowCheck();
+                this._panel.queue_relayout();
+            });
+            this._resumeTimeouts.add(id);
+        }
+    }
+
+    _isDockExtension(uuid) {
+        const name = uuid.toLocaleLowerCase();
+        return name.includes('ding') ||
+            name.includes('dock') ||
+            name.includes('desktop-icons');
+    }
+
+    _suppressDockExtensions() {
+        if (!this._settings?.get_boolean('hide-dock-with-panel'))
+            return;
+        const enabled = global.settings.get_strv('enabled-extensions');
+        const dock = enabled.filter(uuid => this._isDockExtension(uuid));
+        if (dock.length === 0)
+            return;
+        this._dockExtensionsHidden = [...new Set([
+            ...this._dockExtensionsHidden,
+            ...dock,
+        ])];
+        const remaining = enabled.filter(uuid => !dock.includes(uuid));
+        global.settings.set_strv('enabled-extensions', remaining);
+        for (const uuid of dock)
+            Main.extensionManager.disableExtension?.(uuid);
+    }
+
+    _restoreDockExtensions() {
+        if (this._dockExtensionsHidden.length === 0)
+            return;
+        const enabled = global.settings.get_strv('enabled-extensions');
+        const restored = [...new Set([
+            ...enabled,
+            ...this._dockExtensionsHidden,
+        ])];
+        global.settings.set_strv('enabled-extensions', restored);
+        for (const uuid of this._dockExtensionsHidden)
+            Main.extensionManager.enableExtension?.(uuid);
+        this._dockExtensionsHidden = [];
     }
 
     _timeout(delay, callback) {

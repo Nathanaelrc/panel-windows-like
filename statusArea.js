@@ -258,6 +258,8 @@ export class StatusAreaManager {
             button.checked = open;
             this._onMenuOpenState(menu, open);
             this._updateGroupHighlight();
+            if (open)
+                this._keepAbovePanel(menu);
         });
     }
 
@@ -470,6 +472,7 @@ export class StatusAreaManager {
         if (!menu.isOpen || !this._panel)
             return;
 
+        const popupGap = 12;
         const actor = menu.box ?? menu._boxPointer ?? menu.actor;
         if (!actor?.get_stage())
             return;
@@ -495,13 +498,13 @@ export class StatusAreaManager {
         let dx = 0;
         let dy = 0;
         if (position === 'top')
-            dy = panelY + panelHeight + 8 - baseY;
+            dy = panelY + panelHeight + popupGap - baseY;
         else if (position === 'left')
-            dx = panelX + panelWidth + 8 - baseX;
+            dx = panelX + panelWidth + popupGap - baseX;
         else if (position === 'right')
-            dx = panelX - 8 - (baseX + width);
+            dx = panelX - popupGap - (baseX + width);
         else
-            dy = panelY - 8 - (baseY + height);
+            dy = panelY - popupGap - (baseY + height);
         const monitor = anchor && Main.layoutManager.monitors[
             Main.layoutManager.findIndexForActor(panel)];
         if (monitor) {
@@ -681,7 +684,7 @@ export class StatusAreaManager {
                             state.replacement, property, GObject.BindingFlags.SYNC_CREATE));
                     }
                 }
-                if (key === 'quickSettings' && icons.length) {
+                if (key === 'quickSettings') {
                     state.replacement.destroy();
                     state.replacement = new St.BoxLayout({
                         ...boxLayoutProps(true),
@@ -690,13 +693,35 @@ export class StatusAreaManager {
                         x_align: Clutter.ActorAlign.CENTER,
                         y_align: Clutter.ActorAlign.CENTER,
                     });
-                    for (let i = 0; i < Math.min(icons.length, 4); i += 2) {
+                    const systemIcons = icons.filter(source => {
+                        const name = source.icon_name ?? '';
+                        return name && ![
+                            'preferences-system-symbolic',
+                            'emblem-system-symbolic',
+                            'settings-symbolic',
+                            'application-x-executable-symbolic',
+                        ].includes(name);
+                    }).slice(0, 4);
+                    const defaults = [
+                        'network-wireless-signal-excellent-symbolic',
+                        'audio-volume-high-symbolic',
+                        'battery-full-symbolic',
+                        'bluetooth-active-symbolic',
+                    ];
+                    for (let i = 0; i < 4; i += 2) {
                         const row = new St.BoxLayout({
                             style_class: 'zorin-compact-system-row',
                             x_align: Clutter.ActorAlign.CENTER,
                         });
-                        for (const source of icons.slice(i, i + 2))
-                            row.add_child(copyIcon(source, 16));
+                        for (let slot = i; slot < i + 2; slot++) {
+                            const source = systemIcons[slot];
+                            row.add_child(source
+                                ? copyIcon(source, 16)
+                                : new St.Icon({
+                                    icon_name: defaults[slot],
+                                    icon_size: 16,
+                                }));
+                        }
                         state.replacement.add_child(row);
                     }
                 }
