@@ -9,29 +9,53 @@ for compatibility with existing installations and preferences.
 
 - Primary monitor panel with a real strut and optional floating style
 - Select the bottom, top, left, or right screen edge in Preferences
-- Optional Windows 11-style centered menu button and taskbar
-- Compact taskbars with applications menus on secondary monitors
+- Optional Windows 11-style centered launcher, applications menu and taskbar
+- Full taskbars on secondary monitors: applications menu, pinned and open apps,
+  system icons, clock and desktop button. Secondary panels show a live copy of
+  the system icons; clicking one opens the real GNOME menu on that monitor
 - Live window thumbnails, badges, progress, grouped or individual windows
 - Drag and drop favorites, context actions, window scrolling, move to monitor/workspace
-- Show desktop and workspace indicator
+- Edge button to show the current workspace's desktop and restore its windows on a second click
+- System tray arrow with an optional workspace switcher and Bluetooth, VPN and Settings shortcuts
 - Smart auto-hide and dynamic transparency
 - GNOME-aware light, dark, custom and system accent colors
-- Cinnamon-inspired applications menu with categories, frequent apps and GNOME search
-- `=` calculations/conversions, `>` commands and `!` web search
-- Papirus and other system icon themes, distribution logo presets
+- Cinnamon-inspired applications menu with categories, frequent apps and application search
+- Local file results below applications, using the GNOME Files (Nautilus) search provider
+- `=` calculations/conversions, `>` commands, `!` DuckDuckGo and `www:` Google search
+- Papirus and other system icon themes, with distribution logo presets and a generic icon fallback
 - Spanish and English localization
 - Extensively editable from Preferences, including presets and JSON profiles
 - Incremental task updates and cached application catalogs
 - Direct power controls with icons, Spanish/English labels and live availability
+- Editable panel and applications-menu font family, size and weight
+- Live previews in Preferences for fonts, colors and icon sizes
+- Application search ranked by name before descriptions and keywords
+
+Type a filename in the applications menu to search your home folder (hidden
+folders are skipped) together with the locations indexed by GNOME Files. Type
+`www: your query`, then click the result or press Enter to open Google in your
+default browser; `www:` always works, while the other shortcuts (`=`, `>`, `!`)
+require **Quick answers and commands**.
 
 Side panels use the configured panel height as their thickness. Their clock
 shows the time and day/month, and status indicators use centered compact icons; open an indicator to
 see its full details. Window titles are hidden on side panels. Selecting a
 style preset updates its layout settings but keeps the chosen screen edge.
-The macOS preset centers the launcher and applications together on horizontal
-panels, while keeping the clock and system controls accessible at the end.
+On horizontal panels, choosing **Windows 11** in **Style preset** centers
+both the launcher group and the open applications menu on the monitor.
+The menu also follows the centering options when you change them manually.
+The clock and system controls stay at the end.
 Centered groups stay within the space not occupied by other panel controls.
-The task list scrolls when necessary so it cannot push system controls off screen.
+The clock and system icons share a continuous background that follows the GNOME
+accent when available and intensifies when the group is in use.
+On horizontal panels, hidden indicators do not add gaps before the visible icons.
+Use **Status icon spacing** to adjust the distance between the tray, system controls and clock.
+The tray's Bluetooth and VPN shortcuts open the relevant GNOME Settings pages;
+the native quick-settings menu still controls system toggles. With keyboard
+focus on the workspace tile, Page Up and Page Down switch workspaces. Use the
+Menu key or Shift+F10 to open context menus on launchers, task buttons and
+application rows. When the taskbar fills up, the **…** button opens a scrollable
+popup with the remaining applications in their original order.
 Floating panels move to the configured screen edge when a window is maximized
 on their monitor and return to floating when it is restored. Secondary panels
 can be enabled in Preferences.
@@ -129,6 +153,8 @@ The fractional/mixed variants apply temporary monitor layouts to that isolated
 session and verify the actual scales reported by Mutter.
 Tests require `python3-gi`, `gettext` and an `en_US.UTF-8` locale (or another
 installed locale selected with `TEST_LOCALE`). GitHub Actions runs GNOME 46;
+the manually triggered Build extension workflow also targets GNOME 48, 49 and
+50 in distribution containers and checks the actual Shell major.
 the menu and panel regressions have also been tested locally on GNOME 51.
 `TEST_LANGUAGE=es` or `en` verifies
 the actual power labels, dynamic availability, pointer clicks, light/dark

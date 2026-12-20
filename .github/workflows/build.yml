@@ -3,6 +3,7 @@ name: Build extension
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -62,3 +63,42 @@ jobs:
           TEST_LANGUAGE: ${{ matrix.language }}
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: bash tests/statusArea.test.sh
+
+  shell-compatibility:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:13
+            shell: 48
+            install: apt-get update && apt-get install -y gnome-shell gnome-control-center gjs gettext python3-gi dbus-daemon libgl1-mesa-dri
+          - image: fedora:43
+            shell: 49
+            install: dnf install -y gnome-shell gnome-control-center gjs gettext python3-gobject dbus-daemon mesa-dri-drivers procps-ng
+          - image: fedora:44
+            shell: 50
+            install: dnf install -y gnome-shell gnome-control-center gjs gettext python3-gobject dbus-daemon mesa-dri-drivers procps-ng
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the expected GNOME Shell major
+        env:
+          IMAGE: ${{ matrix.image }}
+          INSTALL: ${{ matrix.install }}
+          EXPECTED_SHELL_MAJOR: ${{ matrix.shell }}
+        run: |
+          docker run --rm -v "$PWD:/checkout:ro" \
+            -e INSTALL -e EXPECTED_SHELL_MAJOR "$IMAGE" bash -euc '
+              bash -ec "$INSTALL"
+              useradd -m panel-test
+              cp -a /checkout /tmp/panel
+              chown -R panel-test /tmp/panel
+              cd /tmp/panel
+              runuser -u panel-test -- bash -euc "
+                export XDG_RUNTIME_DIR=\$(mktemp -d)
+                export LIBGL_ALWAYS_SOFTWARE=1 TEST_LOCALE=C.UTF-8
+                bash tests/statusArea.test.sh
+              "
+            '

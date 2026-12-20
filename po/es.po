@@ -117,9 +117,8 @@ msgstr "No disponible en esta sesión"
 msgid "This action is unavailable in the current session."
 msgstr "Esta acción no está disponible en la sesión actual."
 
-#: applicationsMenu.js:578
-msgid "Search apps, files and settings"
-msgstr "Buscar aplicaciones, archivos y ajustes"
+msgid "Search apps and files, or type www:"
+msgstr "Buscar aplicaciones y archivos, o escribe www:"
 
 #: applicationsMenu.js:664 applicationsMenu.js:665
 msgid "Enter to copy"
@@ -138,9 +137,24 @@ msgstr "Buscar en la web «%s»"
 msgid "Enter to open"
 msgstr "Intro para abrir"
 
-#: applicationsMenu.js:728
-msgid "No matching applications"
-msgstr "No hay aplicaciones coincidentes"
+msgid "No matching apps or files"
+msgstr "No se encontraron aplicaciones ni archivos"
+
+msgid "Searching files…"
+msgstr "Buscando archivos…"
+
+msgid "File search unavailable"
+msgstr "Búsqueda de archivos no disponible"
+
+msgid "Files"
+msgstr "Archivos"
+
+msgid "Could not open file"
+msgstr "No se pudo abrir el archivo"
+
+#, javascript-format
+msgid "Search Google for \"%s\""
+msgstr "Buscar «%s» en Google"
 
 #: applicationsMenu.js:729
 msgid "No applications"
@@ -493,8 +507,8 @@ msgid "Quick answers and commands"
 msgstr "Respuestas rápidas y comandos"
 
 #: prefs.js:144
-msgid "Support = calculations, conversions, > commands, and ! web searches."
-msgstr "Admite = cálculos, conversiones, > comandos y ! búsquedas web."
+msgid "Support = calculations, conversions, > commands, ! web searches, and www: Google searches."
+msgstr "Admite = cálculos, conversiones, > comandos, ! búsquedas web y www: búsquedas en Google."
 
 #: prefs.js:147
 msgid "Show running applications"
@@ -541,8 +555,8 @@ msgid "Taskbars on secondary monitors"
 msgstr "Barras en monitores secundarios"
 
 #: prefs.js:163
-msgid "Add a panel with an applications menu on every non-primary monitor."
-msgstr "Añade un panel con menú de aplicaciones en cada monitor no principal."
+msgid "Show the full panel, with system icons and clock, on every non-primary monitor."
+msgstr "Muestra el panel completo, con iconos del sistema y reloj, en cada monitor no principal."
 
 #: prefs.js:165
 msgid "Notification badges and progress"
@@ -571,10 +585,6 @@ msgstr "Restaura las mismas ventanas al pulsarlo de nuevo."
 #: prefs.js:174
 msgid "Workspace indicator"
 msgstr "Indicador de área de trabajo"
-
-#: prefs.js:175
-msgid "Click for Overview; scroll to change workspace."
-msgstr "Clic para Vista general; desplázate para cambiar de área."
 
 #: prefs.js:177
 msgid "Applications menu shortcut"
@@ -626,8 +636,23 @@ msgid "Distribution icons"
 msgstr "Iconos de distribución"
 
 #: prefs.js:433
-msgid "Choose a ready-made icon from the system theme."
-msgstr "Elige un icono preparado del tema del sistema."
+msgid "Choose a distribution icon. A generic launcher icon is used if it is unavailable."
+msgstr "Elige un icono de distribución. Si no está disponible, se usa un icono genérico."
+
+msgid "System shortcuts"
+msgstr "Accesos del sistema"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "VPN"
+msgstr "VPN"
+
+msgid "Could not open Settings"
+msgstr "No se pudo abrir Configuración"
+
+msgid "More taskbar applications"
+msgstr "Más aplicaciones de la barra"
 
 #: prefs.js:437
 msgid "Zorin OS"
@@ -686,3 +711,9 @@ msgstr "Monitor %d"
 #, javascript-format
 msgid "Workspace %d"
 msgstr "Área de trabajo %d"
+
+msgid "Live preview"
+msgstr "Vista previa en vivo"
+
+msgid "Click for Overview. Scroll or press Page Up or Page Down to change workspace."
+msgstr "Haz clic para abrir la vista general. Usa la rueda, Re Pág o Av Pág para cambiar de espacio de trabajo."

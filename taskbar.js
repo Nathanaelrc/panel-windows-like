@@ -12,8 +12,11 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {getAccent, getDesktopSettings} from './appearance.js';
-import {boxLayoutProps, getTaskWindows, openContextMenu, panelSide} from './compat.js';
+import {getAccent, getDesktopSettings, withAlpha} from './appearance.js';
+import {
+    boxLayoutProps, closeContextMenu, getScaleFactor, getTaskWindows, isContextMenuKey,
+    openContextMenu, panelSide, setScrollChild,
+} from './compat.js';
 import {WindowPreviewManager} from './windowPreview.js';
 
 const QUEUE_DELAY = 60;
@@ -46,6 +49,9 @@ export class TaskbarManager {
         this._launcherEntries = new Map();
         this._launcherSubscription = 0;
         this._sourceSignals = [];
+        this._buttons = [];
+        this._overflowRows = [];
+        this._overflowId = 0;
     }
 
     enable() {
@@ -74,6 +80,7 @@ export class TaskbarManager {
         this._connect(Main.layoutManager, 'monitors-changed',
             () => this._queueRefresh());
         this._watchBadges();
+        this._createOverflow();
         this._refresh();
     }
 
@@ -82,6 +89,10 @@ export class TaskbarManager {
         this._unwatchBadges();
         this._previews.destroy();
         this._removeIdle();
+        if (this._overflowId) {
+            GLib.source_remove(this._overflowId);
+            this._overflowId = 0;
+        }
         for (const [object, id] of this._signals)
             object.disconnect(id);
         this._signals = [];
@@ -91,10 +102,18 @@ export class TaskbarManager {
         }
         this._windowSignals = [];
         this._destroyMenus();
+        if (this._overflowMenu) {
+            closeContextMenu(this._overflowMenu);
+            this._overflowManager.removeMenu(this._overflowMenu);
+            this._overflowMenu.destroy();
+            this._overflowMenu = null;
+        }
         for (const window of this._geometryWindows)
             window.set_icon_geometry(null);
         this._geometryWindows.clear();
         this._container.destroy_all_children();
+        this._buttons = [];
+        this._overflowRows = [];
     }
 
     _connect(object, signal, callback) {
@@ -143,7 +162,7 @@ export class TaskbarManager {
         this._syncWindowSignals();
 
         const grouped = this._settings.get_boolean('group-windows');
-        const existing = new Set(this._container.get_children());
+        const existing = new Set(this._buttons);
         const settingsSignature = REFRESH_KEYS.map(key =>
             this._settings.get_value(key).deepUnpack());
         const desired = [];
@@ -153,15 +172,11 @@ export class TaskbarManager {
                 const groups = grouped || windows.length <= 1 ? [windows]
                     : windows.map(window => [window]);
                 for (const group of groups) {
-                    const entry = this._launcherEntries.get(app.get_id());
                     const signature = JSON.stringify([
                         settingsSignature, getAccent(this._settings), favorite,
                         app.get_name(),
                         this._settings.get_boolean('show-window-titles')
                             ? group.map(window => window.get_title()) : [],
-                        this._settings.get_boolean('show-badges')
-                            ? [this._badgeCount(app, entry), entry?.progressVisible,
-                                entry?.progress] : [],
                     ]);
                     let button = [...existing].find(actor =>
                         actor._zorinApp === app && actor._zorinSignature === signature &&
@@ -173,7 +188,9 @@ export class TaskbarManager {
                     } else {
                         button = this._createAppButton(app, group, favorite);
                         button._zorinSignature = signature;
+                        this._container.add_child(button);
                     }
+                    this._updateBadge(button);
                     desired.push(button);
                 }
             }
@@ -182,12 +199,8 @@ export class TaskbarManager {
             this._destroyMenus(button);
             button.destroy();
         }
-        for (const [index, button] of desired.entries()) {
-            if (!button.get_parent())
-                this._container.insert_child_at_index(button, index);
-            else if (this._container.get_children()[index] !== button)
-                this._container.set_child_at_index(button, index);
-        }
+        this._buttons = desired;
+        this._syncOverflow();
         const windows = new Set(desired.flatMap(button => button._zorinWindows));
         for (const window of this._geometryWindows) {
             if (!windows.has(window)) {
@@ -195,6 +208,160 @@ export class TaskbarManager {
                 this._geometryWindows.delete(window);
             }
         }
+    }
+
+    hasOpenMenu() {
+        return Boolean(this._overflowMenu?.isOpen) || this._menus.some(([menu]) => menu.isOpen);
+    }
+
+    setAvailableSize(size) {
+        size = Math.max(0, Math.floor(size));
+        if (size === this._availableSize)
+            return;
+        this._availableSize = size;
+        if (this._overflowId || !this._overflowMenu)
+            return;
+        this._overflowId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._overflowId = 0;
+            if (!this._dragState)
+                this._syncOverflow();
+            else
+                this._pendingRefresh = true;
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _createOverflow() {
+        const button = this._overflowButton = new St.Button({
+            style_class: 'zorin-task-button zorin-task-overflow-toggle',
+            accessible_name: _('More taskbar applications'),
+            can_focus: true,
+            toggle_mode: true,
+            visible: false,
+            child: new St.Icon({icon_name: 'view-more-symbolic', icon_size: 20}),
+        });
+        const menu = this._overflowMenu = new PopupMenu.PopupMenu(
+            button, 0.5, panelSide(this._settings));
+        const manager = this._overflowManager = new PopupMenu.PopupMenuManager(button);
+        Main.layoutManager.uiGroup.add_child(menu.actor);
+        menu.actor.hide();
+        manager.addMenu(menu);
+        const item = new PopupMenu.PopupBaseMenuItem({
+            style_class: 'zorin-task-overflow-item',
+            reactive: false,
+            can_focus: false,
+            activate: false,
+        });
+        const viewport = new St.ScrollView({
+            style_class: 'zorin-task-overflow-scroll',
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+        });
+        this._overflowContent = new St.BoxLayout({
+            ...boxLayoutProps(true),
+            style_class: 'zorin-task-overflow-content',
+        });
+        setScrollChild(viewport, this._overflowContent);
+        item.add_child(viewport);
+        menu.addMenuItem(item);
+        this._container.add_child(button);
+        button.connect('clicked', () => {
+            if (menu.isOpen)
+                closeContextMenu(menu);
+            else
+                openContextMenu(menu, manager);
+        });
+        button.connect('notify::allocation', () => {
+            for (const appButton of this._buttons) {
+                if (appButton.get_parent() !== this._container)
+                    this._updateIconGeometry(appButton);
+            }
+        });
+        menu.connect('open-state-changed', (_menu, open) => {
+            button.checked = open;
+            if (!open)
+                this._previews.close();
+        });
+        this._connect(this._settings, 'changed::panel-position', () => {
+            closeContextMenu(menu);
+            menu._boxPointer.updateArrowSide(panelSide(this._settings));
+        });
+        this._connect(this._settings, 'changed::task-spacing', () => this._queueRefresh());
+    }
+
+    _syncOverflow() {
+        const buttons = this._buttons;
+        const vertical = ['left', 'right'].includes(this._settings.get_string('panel-position'));
+        const scale = getScaleFactor();
+        const spacing = this._settings.get_int('task-spacing') * scale;
+        const node = this._container.get_theme_node();
+        const padding = vertical ? node.get_vertical_padding() : node.get_horizontal_padding();
+        const sizes = buttons.map(button => vertical
+            ? button.get_preferred_height(-1)[1] : button.get_preferred_width(-1)[1]);
+        const budget = (this._availableSize ?? Infinity) - padding;
+        const total = sizes.reduce((sum, size) => sum + size + spacing, -spacing);
+        let visible = buttons.length;
+        if (total > budget) {
+            const toggle = this._overflowButton;
+            let remaining = budget - (vertical
+                ? toggle.get_preferred_height(-1)[1] : toggle.get_preferred_width(-1)[1]);
+            visible = 0;
+            while (visible < sizes.length && sizes[visible] + spacing <= remaining) {
+                remaining -= sizes[visible] + spacing;
+                visible++;
+            }
+        }
+        const hidden = buttons.length > visible;
+        const focus = global.stage.get_key_focus();
+        const focusInBar = buttons.indexOf(focus);
+        if (hidden)
+            this._overflowButton.show();
+        else if (this._overflowMenu.isOpen)
+            closeContextMenu(this._overflowMenu);
+
+        const place = (button, parent, index) => {
+            const previous = button.get_parent();
+            if (previous !== parent) {
+                this._destroyMenus(button);
+                previous?.remove_child(button);
+                parent.insert_child_at_index(button, index);
+                this._updateIconGeometry(button);
+            } else if (parent.get_child_at_index(index) !== button) {
+                parent.set_child_at_index(button, index);
+            }
+        };
+        buttons.slice(0, visible).forEach((button, index) =>
+            place(button, this._container, index));
+
+        const monitor = this._monitorIndex === null
+            ? Main.layoutManager.primaryMonitor
+            : Main.layoutManager.monitors[this._monitorIndex];
+        const rowLimit = Math.min(440 * scale, (monitor?.width ?? global.stage.width) - 56 * scale);
+        let rows = 0;
+        let index = 0;
+        let width = 0;
+        for (const button of buttons.slice(visible)) {
+            const size = button.get_preferred_width(-1)[1] + 4 * scale;
+            if (!rows || (index && (index === 6 || width + size > rowLimit))) {
+                rows++;
+                index = 0;
+                width = 0;
+            }
+            if (!this._overflowRows[rows - 1]) {
+                const row = new St.BoxLayout({style_class: 'zorin-task-overflow-row'});
+                this._overflowContent.add_child(row);
+                this._overflowRows.push(row);
+            }
+            place(button, this._overflowRows[rows - 1], index++);
+            width += size;
+        }
+        for (const row of this._overflowRows.splice(rows))
+            row.destroy();
+        if (focusInBar >= visible && !this._overflowMenu.isOpen)
+            this._overflowButton.grab_key_focus();
+        else if (!hidden && focus === this._overflowButton)
+            buttons.at(-1)?.grab_key_focus();
+        this._overflowButton.visible = hidden;
     }
 
     _updateActive(button) {
@@ -262,7 +429,8 @@ export class TaskbarManager {
             this._settings.get_string('panel-position'));
         const padding = vertical ? 0 : this._settings.get_int('task-horizontal-padding');
         button.x_expand = vertical;
-        button.style = `padding-left: ${padding}px; padding-right: ${padding}px;`;
+        const baseStyle = `padding-left: ${padding}px; padding-right: ${padding}px;`;
+        button.style = baseStyle;
 
         const iconSize = vertical
             ? Math.min(this._settings.get_int('icon-size'),
@@ -275,31 +443,28 @@ export class TaskbarManager {
         });
         iconWrap.add_child(app.create_icon_texture(iconSize));
 
-        const entry = this._launcherEntries.get(app.get_id());
         if (this._settings.get_boolean('show-badges')) {
-            const count = this._badgeCount(app, entry);
-            if (count > 0) {
-                iconWrap.add_child(new St.Label({
-                    style_class: 'zorin-task-badge',
-                    text: count > 99 ? '99+' : String(count),
-                    x_align: Clutter.ActorAlign.END,
-                    y_align: Clutter.ActorAlign.START,
-                }));
-            }
-            if (entry?.progressVisible) {
-                const track = new St.Widget({
-                    style_class: 'zorin-task-progress',
-                    x_align: Clutter.ActorAlign.CENTER,
-                    y_align: Clutter.ActorAlign.END,
-                    width: iconSize,
-                });
-                track.add_child(new St.Widget({
-                    style_class: 'zorin-task-progress-fill',
-                    width: Math.round(iconSize * Math.min(Math.max(entry.progress, 0), 1)),
-                    style: `background-color: ${getAccent(this._settings)};`,
-                }));
-                iconWrap.add_child(track);
-            }
+            const badge = new St.Label({
+                style_class: 'zorin-task-badge',
+                x_align: Clutter.ActorAlign.END,
+                y_align: Clutter.ActorAlign.START,
+                visible: false,
+            });
+            const track = new St.Widget({
+                style_class: 'zorin-task-progress',
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.END,
+                width: iconSize,
+                visible: false,
+            });
+            const fill = new St.Widget({
+                style_class: 'zorin-task-progress-fill',
+                style: `background-color: ${getAccent(this._settings)};`,
+            });
+            track.add_child(fill);
+            iconWrap.add_child(badge);
+            iconWrap.add_child(track);
+            button._zorinBadge = {badge, track, fill, iconSize};
         }
 
         const iconColumn = new St.BoxLayout({
@@ -343,6 +508,7 @@ export class TaskbarManager {
                 text: windows[0].get_title() || app.get_name(),
                 y_align: Clutter.ActorAlign.CENTER,
             });
+            button.accessible_name = `${app.get_name()}: ${title.text}`;
             title.clutter_text.ellipsize = 3;
             content.add_child(title);
         }
@@ -351,12 +517,15 @@ export class TaskbarManager {
         button.connect('clicked', (_button, clickButton) => {
             this._previews.close();
             button._suppressPreview = true;
+            if (button.get_parent() !== this._container)
+                closeContextMenu(this._overflowMenu);
             this._activate(app, windows, clickButton);
         });
         button.connect('button-press-event', (_actor, event) => {
             const pressed = event.get_button();
             if (pressed === Clutter.BUTTON_PRIMARY) {
-                this._beginDragTracking(button, event);
+                if (button.get_parent() === this._container)
+                    this._beginDragTracking(button, event);
                 return Clutter.EVENT_PROPAGATE;
             }
             if (pressed !== Clutter.BUTTON_SECONDARY)
@@ -367,19 +536,47 @@ export class TaskbarManager {
         });
         button.connect('scroll-event', (_actor, event) =>
             this._cycleWindows(windows, event));
+        button.connect('key-press-event', (_actor, event) => {
+            if (!isContextMenuKey(event))
+                return Clutter.EVENT_PROPAGATE;
+            this._previews.close();
+            this._openAppMenu(app, windows, button, event);
+            return Clutter.EVENT_STOP;
+        });
         button.connect('notify::hover', () => {
             if (!button.hover) {
                 button._suppressPreview = false;
+                button.style = baseStyle;
                 this._previews.scheduleClose();
             } else if (!button._suppressPreview && !this._dragState) {
+                const accent = getAccent(this._settings);
+                button.style = `${baseStyle} ` +
+                    `background-color: ${withAlpha(accent, 0.16)}; ` +
+                    `border-color: ${withAlpha(accent, 0.22)}; ` +
+                    'box-shadow: none;';
                 this._previews.scheduleShow(app, button);
             }
         });
         button.connect('destroy', () => this._previews.close());
         button.connect('notify::allocation', () =>
             this._updateIconGeometry(button));
-        this._updateIconGeometry(button);
         return button;
+    }
+
+    _updateBadge(button) {
+        const overlay = button._zorinBadge;
+        if (!overlay)
+            return;
+        const app = button._zorinApp;
+        const entry = this._launcherEntries.get(app.get_id());
+        const count = this._badgeCount(app, entry);
+        const {badge, track, fill, iconSize} = overlay;
+        badge.visible = count > 0;
+        if (badge.visible)
+            badge.text = count > 99 ? '99+' : String(count);
+        track.visible = Boolean(entry?.progressVisible);
+        if (track.visible)
+            fill.width = Math.round(iconSize * Math.min(Math.max(entry.progress ?? 0, 0), 1));
     }
 
     _badgeCount(app, entry) {
@@ -594,12 +791,13 @@ export class TaskbarManager {
     }
 
     _updateIconGeometry(button) {
-        if (!button.get_stage())
+        const anchor = button.get_parent() === this._container ? button : this._overflowButton;
+        if (!anchor?.mapped)
             return;
 
         const rect = new Mtk.Rectangle();
-        [rect.x, rect.y] = button.get_transformed_position();
-        [rect.width, rect.height] = button.get_transformed_size();
+        [rect.x, rect.y] = anchor.get_transformed_position();
+        [rect.width, rect.height] = anchor.get_transformed_size();
         if (!rect.width || !rect.height)
             return;
 

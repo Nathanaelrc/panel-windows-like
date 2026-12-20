@@ -9,11 +9,15 @@
 .zorin-show-apps,
 .zorin-task-button {
     min-width: 38px;
-    min-height: 38px;
-    border-radius: 10px;
-    padding: 1px 4px;
+    min-height: 30px;
+    max-height: 38px;
+    border-radius: 8px;
+    padding: 0 4px;
     background-color: transparent;
     border: 1px solid transparent;
+    box-shadow: none;
+    text-shadow: none;
+    outline-width: 0;
     transition-duration: 120ms;
 }
 
@@ -21,6 +25,8 @@
 .zorin-task-button:hover {
     background-color: rgba(255, 255, 255, 0.09);
     border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+    text-shadow: none;
 }
 
 .zorin-theme-light .zorin-show-apps:hover,
@@ -42,6 +48,14 @@
 
 .zorin-task-button:checked {
     background-color: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+}
+
+.zorin-show-apps:focus,
+.zorin-task-button:focus,
+.zorin-workspace-indicator:focus,
+.zorin-show-desktop:focus {
+    box-shadow: inset 0 0 0 2px rgba(128, 128, 128, 0.85);
 }
 
 .zorin-show-apps StIcon {
@@ -56,6 +70,24 @@
 .zorin-task-viewport {
     min-width: 0;
     min-height: 0;
+}
+
+.zorin-task-overflow-toggle {
+    min-width: 30px;
+    min-height: 30px;
+}
+
+.zorin-task-overflow-item {
+    padding: 4px;
+}
+
+.zorin-task-overflow-scroll {
+    max-height: 220px;
+}
+
+.zorin-task-overflow-content,
+.zorin-task-overflow-row {
+    spacing: 4px;
 }
 
 .zorin-style-panel.zorin-panel-vertical {
@@ -86,22 +118,14 @@
 }
 
 .zorin-panel-vertical .zorin-show-desktop {
-    width: auto;
-    height: 8px;
     min-width: 0;
-    min-height: 8px;
-    margin-left: 0;
-    margin-top: 6px;
+    min-height: 24px;
     border-left: 0;
     border-top: 1px solid rgba(128, 128, 128, 0.35);
 }
 
 .zorin-panel-vertical .zorin-task-title {
     max-width: 90px;
-}
-
-.zorin-panel-vertical .zorin-clock-container {
-    padding-left: 0;
 }
 
 .zorin-panel-vertical .zorin-status-container .panel-button,
@@ -172,12 +196,51 @@
 }
 
 .zorin-status-container #panelCenter,
-.zorin-status-container #panelRight {
+.zorin-panel-vertical .zorin-status-container #panelRight {
     spacing: 6px;
 }
 
-.zorin-clock-container {
-    padding-left: 7px;
+/* Hidden GNOME buttons leave zero-width containers that still count for spacing. */
+.zorin-status-container #panelRight {
+    spacing: 0;
+}
+
+.zorin-status-group {
+    border-radius: 10px;
+    transition-duration: 120ms;
+}
+
+.zorin-tray-toggle {
+    min-width: 26px;
+    min-height: 28px;
+    border-radius: 8px;
+    color: inherit;
+}
+
+.zorin-tray-row {
+    padding: 4px;
+}
+
+.zorin-tray-tiles,
+.zorin-tray-tile-content {
+    spacing: 4px;
+}
+
+.zorin-tray-tile {
+    padding: 7px 8px;
+    min-width: 36px;
+    border-radius: 8px;
+    color: inherit;
+}
+
+.zorin-tray-tile:hover,
+.zorin-tray-tile:focus {
+    background-color: rgba(128, 128, 128, 0.15);
+}
+
+.zorin-tray-tile:focus,
+.zorin-tray-toggle:focus {
+    box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.65);
 }
 
 .zorin-clock-container .panel-button {
@@ -211,10 +274,14 @@
 
 .zorin-status-container .panel-button {
     min-width: 30px;
-    border-radius: 9px;
-    padding: 0 11px;
-    margin-left: 2px;
-    margin-right: 2px;
+    min-height: 30px;
+    max-height: 38px;
+    border-radius: 8px;
+    padding: 0 8px;
+    margin-left: 1px;
+    margin-right: 1px;
+    box-shadow: none;
+    text-shadow: none;
 }
 
 .zorin-bottom-popup {
@@ -293,25 +360,19 @@
     border-color: rgba(255, 255, 255, 0.1);
 }
 
-.zorin-status-container .panel-button:hover,
-.zorin-status-container .panel-button:focus,
-.zorin-clock-container .panel-button:hover,
-.zorin-clock-container .panel-button:focus {
-    background-color: rgba(98, 168, 255, 0.15);
-    box-shadow: inset 0 0 0 1px rgba(98, 168, 255, 0.18);
+.zorin-status-group .panel-button,
+.zorin-status-group .panel-button:hover,
+.zorin-status-group .panel-button:focus,
+.zorin-status-group .panel-button:active,
+.zorin-status-group .panel-button:checked {
+    background-color: transparent;
+    background-gradient-start: transparent;
+    background-gradient-end: transparent;
+    box-shadow: none;
 }
 
-.zorin-status-container .panel-button:active,
-.zorin-clock-container .panel-button:active,
-.zorin-status-container .panel-button:checked,
-.zorin-clock-container .panel-button:checked {
-    background-color: rgba(98, 168, 255, 0.24);
-}
-
-.zorin-theme-light .zorin-status-container .panel-button:hover,
-.zorin-theme-light .zorin-clock-container .panel-button:hover {
-    background-color: rgba(57, 127, 196, 0.13);
-    box-shadow: inset 0 0 0 1px rgba(57, 127, 196, 0.16);
+.zorin-status-group .panel-button:focus {
+    box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.65);
 }
 
 .zorin-window-preview-list {
@@ -367,7 +428,7 @@
 
 .zorin-app-menu-header {
     min-height: 40px;
-    padding: 8px 10px;
+    padding: 6px 10px 8px;
     spacing: 10px;
     border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
@@ -424,7 +485,6 @@
     spacing: 2px;
 }
 
-.zorin-app-menu-user,
 .zorin-app-menu-sidebar-item {
     min-height: 40px;
     border-radius: 10px;
@@ -443,20 +503,9 @@
     margin-right: 1px;
 }
 
-.zorin-app-menu-user {
-    min-height: 52px;
-    background-color: rgba(0, 0, 0, 0.045);
-    font-weight: 600;
-}
-
 .zorin-theme-dark .zorin-app-menu-sidebar-item,
-.zorin-theme-dark .zorin-app-menu-user,
 .zorin-theme-dark .zorin-app-menu-item {
     color: #f7f8fa;
-}
-
-.zorin-theme-dark .zorin-app-menu-user {
-    background-color: rgba(255, 255, 255, 0.05);
 }
 
 .zorin-app-menu-sidebar-item:hover,
@@ -530,6 +579,7 @@
 .zorin-app-menu-search-box {
     min-height: 42px;
     margin: 0 4px 10px;
+    box-shadow: none;
     border: 1px solid rgba(37, 42, 49, 0.16);
     border-radius: 13px;
     background-color: rgba(255, 255, 255, 0.9);
@@ -579,152 +629,11 @@
     spacing: 0;
 }
 
-.zorin-system-search {
-    min-height: 0;
-    padding: 8px 14px 12px;
-}
-
-.zorin-system-search .search-section-content {
-    margin: 0;
-    padding: 8px;
-    border: 0;
-    border-radius: 12px;
-    background-color: rgba(37, 42, 49, 0.05);
-    color: #252a31;
-}
-
-.zorin-theme-dark .zorin-system-search .search-section-content {
-    background-color: rgba(255, 255, 255, 0.06);
-    color: #f7f8fa;
-}
-
-.zorin-system-search .grid-search-results {
-    spacing: 8px;
-}
-
-.zorin-system-search .overview-tile,
-.zorin-system-search .grid-search-result {
-    min-width: 136px;
-    padding: 6px;
-    border-radius: 10px;
-    color: #252a31;
-    text-shadow: none;
-}
-
-.zorin-system-search .grid-search-result .overview-icon {
-    icon-size: 32px;
-}
-
-.zorin-system-search .overview-icon {
-    min-width: 136px;
-    min-height: 84px;
-}
-
-.zorin-theme-dark .zorin-system-search .overview-tile,
-.zorin-theme-dark .zorin-system-search .grid-search-result {
-    color: #f7f8fa;
-}
-
-.zorin-system-search .overview-tile:hover,
-.zorin-system-search .overview-tile:focus,
-.zorin-system-search .grid-search-result:hover,
-.zorin-system-search .grid-search-result:focus,
-.zorin-system-search .search-provider-icon:hover,
-.zorin-system-search .search-provider-icon:focus {
-    background-color: rgba(37, 42, 49, 0.1);
-}
-
-.zorin-theme-dark .zorin-system-search .overview-tile:hover,
-.zorin-theme-dark .zorin-system-search .overview-tile:focus,
-.zorin-theme-dark .zorin-system-search .grid-search-result:hover,
-.zorin-theme-dark .zorin-system-search .grid-search-result:focus,
-.zorin-theme-dark .zorin-system-search .search-provider-icon:hover,
-.zorin-theme-dark .zorin-system-search .search-provider-icon:focus {
-    background-color: rgba(255, 255, 255, 0.1);
-}
-
-.zorin-system-search .search-provider-icon {
-    color: #252a31;
-    text-shadow: none;
-}
-
-.zorin-system-search .search-provider-icon .list-search-provider-details {
-    color: #252a31;
-}
-
-.zorin-theme-dark .zorin-system-search .search-provider-icon,
-.zorin-theme-dark .zorin-system-search .search-provider-icon .list-search-provider-details {
-    color: #f7f8fa;
-}
-
-.zorin-system-search .list-search-result-description {
-    color: rgba(37, 42, 49, 0.75);
-}
-
-.zorin-theme-dark .zorin-system-search .list-search-result-description {
-    color: rgba(247, 248, 250, 0.75);
-}
-
-.zorin-system-search .search-statustext {
-    color: #252a31;
-}
-
-.zorin-theme-dark .zorin-system-search .search-statustext {
-    color: #f7f8fa;
-}
-
-.zorin-system-search .search-section-separator {
-    color: rgba(37, 42, 49, 0.6);
-    font-weight: 600;
-}
-
-.zorin-system-search .list-search-result {
-    min-height: 44px;
-    border-radius: 10px;
-    padding: 6px 12px;
-    color: #252a31;
-}
-
-.zorin-system-search .list-search-result-content,
-.zorin-system-search .list-search-result-title {
-    spacing: 10px;
-}
-
-.zorin-system-search .list-search-result-description {
-    padding-left: 4px;
-}
-
-.zorin-system-search .list-search-result:hover,
-.zorin-system-search .list-search-result:focus,
-.zorin-system-search .list-search-result:selected {
-    background-color: #eaf1f9;
-}
-
-.zorin-theme-dark .zorin-system-search .list-search-result,
-.zorin-theme-dark .zorin-system-search .search-section-separator {
-    color: #f7f8fa;
-}
-
-.zorin-theme-dark .zorin-system-search .list-search-result:hover,
-.zorin-theme-dark .zorin-system-search .list-search-result:focus {
-    background-color: rgba(255, 255, 255, 0.1);
-}
-
 .zorin-app-menu .zorin-app-menu-user-card,
 .zorin-app-menu .zorin-app-menu-sidebar-item,
-.zorin-app-menu .zorin-app-menu-user,
 .zorin-app-menu .zorin-app-menu-item,
 .zorin-app-menu .zorin-app-menu-search,
-.zorin-app-menu .zorin-app-list-empty,
-.zorin-app-menu .zorin-system-search .search-section-content,
-.zorin-app-menu .zorin-system-search .overview-tile,
-.zorin-app-menu .zorin-system-search .grid-search-result,
-.zorin-app-menu .zorin-system-search .search-provider-icon,
-.zorin-app-menu .zorin-system-search .list-search-provider-details,
-.zorin-app-menu .zorin-system-search .search-statustext,
-.zorin-app-menu .zorin-system-search .search-section-separator,
-.zorin-app-menu .zorin-system-search .list-search-result,
-.zorin-app-menu .zorin-system-search .list-search-result-description {
+.zorin-app-menu .zorin-app-list-empty {
     color: inherit;
 }
 
@@ -845,14 +754,14 @@
 }
 
 .zorin-show-desktop {
-    width: 8px;
-    min-width: 8px;
-    margin-left: 6px;
+    min-width: 24px;
     border-left: 1px solid rgba(128, 128, 128, 0.35);
     background-color: transparent;
+    color: inherit;
 }
 
-.zorin-show-desktop:hover {
+.zorin-show-desktop:hover,
+.zorin-show-desktop:focus {
     background-color: rgba(128, 128, 128, 0.28);
 }
 

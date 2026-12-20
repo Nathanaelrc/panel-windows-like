@@ -137,13 +137,18 @@ function convertUnits(text) {
 
 /**
  * Returns {type, text, value} or null.
- * type: 'math' | 'units' | 'command' | 'web'
+ * type: 'math' | 'units' | 'command' | 'web' | 'google'
  */
 export function parseQuickAction(query) {
     const text = query.trim();
     if (!text)
         return null;
 
+    if (/^www:/i.test(text)) {
+        const terms = text.slice(4).trim();
+        return terms ? {type: 'google', text: terms,
+            value: `https://www.google.com/search?q=${encodeURIComponent(terms)}`} : null;
+    }
     if (text.startsWith('>')) {
         const command = text.slice(1).trim();
         return command ? {type: 'command', text: command, value: command} : null;

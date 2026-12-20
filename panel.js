@@ -17,6 +17,7 @@ import {
     closeContextMenu,
     getBoxVertical,
     getScaleFactor,
+    isContextMenuKey,
     openContextMenu,
     panelSide,
     removeActor,
@@ -27,9 +28,16 @@ import {
     setScrollChild,
     snap,
 } from './compat.js';
-import {ShowDesktopButton, WorkspaceIndicator} from './panelExtras.js';
+import {ShowDesktopButton} from './panelExtras.js';
 import {ApplicationsMenuManager} from './applicationsMenu.js';
-import {applyTheme, getDesktopSettings, releaseDesktopSettings, withAlpha} from './appearance.js';
+import {getLauncherIcon} from './launcherIcons.js';
+import {
+    applyTheme,
+    getDesktopSettings,
+    getFontStyle,
+    releaseDesktopSettings,
+    withAlpha,
+} from './appearance.js';
 import {StatusAreaManager} from './statusArea.js';
 import {TaskbarManager} from './taskbar.js';
 
@@ -101,8 +109,6 @@ export class PanelManager {
             y_expand: true,
         });
         this._panel.add_child(this._statusContainer);
-        this._workspaceIndicator = this._safe('workspace indicator', () =>
-            new WorkspaceIndicator(this._statusContainer, this._settings));
         this._showDesktop = this._safe('show desktop button', () =>
             new ShowDesktopButton(this._panel, this._settings));
         this._updateAppearance();
@@ -211,8 +217,12 @@ export class PanelManager {
             'appearance-mode',
             'panel-background-color',
             'panel-text-color',
+            'show-desktop-button',
             'panel-border-color',
             'panel-accent-color',
+            'panel-font-family',
+            'panel-font-size',
+            'panel-font-weight',
         ]) {
             this._connect(this._settings, `changed::${key}`,
                 () => this._updateAppearance());
@@ -263,9 +273,7 @@ export class PanelManager {
             cancelBeforeRedraw(this._centerAdjustId);
         this._centerAdjustId = 0;
         this._destroySecondaryPanels();
-        this._workspaceIndicator?.destroy();
         this._showDesktop?.destroy();
-        this._workspaceIndicator = null;
         this._showDesktop = null;
         this._applicationsMenu?.destroy();
         this._statusArea?.disable();
@@ -285,9 +293,13 @@ export class PanelManager {
             this._stockPanelStrutsChanged = false;
         }
 
-        // The extension must never leave the Shell's own panel hidden when
-        // reloaded, even if enable ran while another state transition was active.
-        Main.panel.show();
+        // Restore the stock panel exactly to the state it had before enable.
+        // This avoids making the stock panel visible when another mode or
+        // extension intentionally kept it hidden.
+        if (this._stockPanelVisible)
+            Main.panel.show();
+        else
+            Main.panel.hide();
         this._stockPanelVisible = undefined;
 
         this._statusArea = null;
@@ -339,6 +351,12 @@ export class PanelManager {
         button._zorinIcon = icon;
         button.connect('button-press-event', (_actor, event) => {
             if (event.get_button() !== Clutter.BUTTON_SECONDARY)
+                return Clutter.EVENT_PROPAGATE;
+            this._openPanelMenu(button, panel, event);
+            return Clutter.EVENT_STOP;
+        });
+        button.connect('key-press-event', (_actor, event) => {
+            if (!isContextMenuKey(event))
                 return Clutter.EVENT_PROPAGATE;
             this._openPanelMenu(button, panel, event);
             return Clutter.EVENT_STOP;
@@ -415,16 +433,47 @@ export class PanelManager {
             });
             setScrollChild(viewport, container);
             panel.add_child(viewport);
+            const mirror = this._createStatusMirror(panel, vertical);
+            panel.add_child(mirror);
+            const showDesktop = this._safe('secondary show desktop button', () =>
+                new ShowDesktopButton(panel, this._settings, this._showDesktop));
             const taskbar = new TaskbarManager(
                 container, panel, this._settings, monitor.index);
+            viewport.connect('notify::allocation', () =>
+                taskbar.setAvailableSize(vertical ? viewport.height : viewport.width));
             const strut = new St.Widget({reactive: false});
             addStrutChrome(strut);
             addPanelChrome(panel, false);
             taskbar.enable();
-            this._secondaryPanels.push({panel, taskbar, monitor, strut, launcher, solid: false});
+            this._secondaryPanels.push({
+                panel, taskbar, monitor, strut, launcher, mirror, showDesktop, solid: false,
+            });
         }
         this._updateLauncherIcon();
+        this._updateAppearance();
         this._checkWindows();
+    }
+
+    // GNOME indicators can only live in one panel, so secondary panels show a
+    // live clone and forward clicks to the real indicator menus.
+    _createStatusMirror(panel, vertical) {
+        const clone = new Clutter.Clone({source: this._statusContainer});
+        const mirror = new St.Bin({
+            style_class: 'zorin-status-mirror',
+            reactive: true,
+            child: clone,
+            x_align: vertical ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.CENTER,
+            y_expand: !vertical,
+        });
+        mirror.connect('button-press-event', (_actor, event) => {
+            if (![Clutter.BUTTON_PRIMARY, Clutter.BUTTON_SECONDARY].includes(event.get_button()))
+                return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords();
+            return this._statusArea?.activateAt(clone, x, y, panel)
+                ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        });
+        return mirror;
     }
 
     _destroySecondaryPanels() {
@@ -435,6 +484,7 @@ export class PanelManager {
                 this._applicationsMenu._panel = this._panel;
             }
             entry.taskbar.disable();
+            entry.showDesktop?.destroy();
             removeActor(entry.panel);
             removeActor(entry.strut);
         }
@@ -465,8 +515,29 @@ export class PanelManager {
         const allWindows = this._getPanelWindows();
         const windows = allWindows.filter(window => window.get_monitor() === monitor?.index);
 
-        const maximized = window => window.get_maximized() === Meta.MaximizeFlags.BOTH;
-        const solid = windows.some(window => maximized(window) || window.is_fullscreen());
+        const maximized = window => {
+            try {
+                if (typeof window?.get_maximized === 'function') {
+                    const flags = window.get_maximized();
+                    if (typeof flags === 'number')
+                        return flags === Meta.MaximizeFlags.BOTH;
+                }
+            } catch {
+                // GNOME 50 proxies can expose a missing GI method.
+            }
+            return Boolean(window?.maximized_horizontally) &&
+                Boolean(window?.maximized_vertically);
+        };
+        const fullscreen = window => {
+            try {
+                if (typeof window?.is_fullscreen === 'function')
+                    return window.is_fullscreen();
+            } catch {
+                // Missing fullscreen introspection is not an extension failure.
+            }
+            return false;
+        };
+        const solid = windows.some(window => maximized(window) || fullscreen(window));
         const edge = windows.some(maximized);
         let changed = edge !== this._edge;
         this._edge = edge;
@@ -479,7 +550,7 @@ export class PanelManager {
                 window.get_monitor() === entry.monitor.index);
             const nextEdge = secondaryWindows.some(maximized);
             const nextSolid = secondaryWindows.some(window =>
-                maximized(window) || window.is_fullscreen());
+                maximized(window) || fullscreen(window));
             if (entry.edge !== nextEdge || entry.solid !== nextSolid)
                 changed = true;
             entry.edge = nextEdge;
@@ -501,6 +572,7 @@ export class PanelManager {
             });
             const busy = this._panel.hover ||
                 this._applicationsMenu?._isOpen ||
+                this._taskbar?.hasOpenMenu() ||
                 this._statusArea?.hasOpenMenu();
             hide = overlaps && !busy;
         }
@@ -694,12 +766,14 @@ export class PanelManager {
         const otherSize = siblings.filter(actor =>
             actor.visible && ![this._taskViewport, this._taskLeading,
                 this._taskTrailing].includes(actor))
-            .reduce((sum, actor) => sum + (vertical ? actor.height : actor.width) + spacing, 0);
+            .reduce((sum, actor) => sum + (vertical ? actor.height : actor.width), 0) +
+            (siblings.filter(actor => actor.visible).length - 1) * spacing;
         const node = this._panel.get_theme_node();
         const padding = vertical
             ? node.get_vertical_padding() : node.get_horizontal_padding();
         const available = Math.max(1, (vertical ? this._panel.height : this._panel.width) -
             otherSize - padding);
+        this._taskbar?.setAvailableSize(available);
         const limit = Math.floor(available / getScaleFactor());
         const viewportStyle = `${vertical ? 'max-height' : 'max-width'}: ${limit}px;`;
         if (this._taskViewport.style !== viewportStyle) {
@@ -728,10 +802,14 @@ export class PanelManager {
         const vertical = ['left', 'right'].includes(
             this._settings.get_string('panel-position'));
         const padding = vertical ? 2 : this._settings.get_int('panel-horizontal-padding');
+        const showDesktop = this._settings.get_boolean('show-desktop-button');
+        const fontStyle = getFontStyle(this._settings, 'panel');
         const extraStyle =
             `padding-left: ${padding}px; ` +
-            `padding-right: ${padding}px; ` +
-            `spacing: ${this._settings.get_int('panel-spacing')}px;`;
+            `padding-right: ${showDesktop && !vertical ? 0 : padding}px; ` +
+            (showDesktop && vertical ? 'padding-bottom: 0; ' : '') +
+            `spacing: ${this._settings.get_int('panel-spacing')}px; ` +
+            `${fontStyle}`;
         const floating = this._settings.get_boolean('panel-floating') && !this._edge;
         const radius = this._settings.get_int('panel-radius');
         const floatingStyle = floating
@@ -749,7 +827,7 @@ export class PanelManager {
             this._panel.remove_style_class_name('zorin-floating');
         for (const entry of this._secondaryPanels ?? []) {
             const secondaryFloating = this._settings.get_boolean('panel-floating') && !entry.edge;
-            const style = secondaryFloating ? `border-radius: ${radius}px;` : '';
+            const style = `${secondaryFloating ? `border-radius: ${radius}px;` : ''} ${extraStyle}`;
             const secondaryPalette = applyTheme(entry.panel, this._settings, style);
             if (this._settings.get_boolean('dynamic-transparency') && !entry.solid)
                 entry.panel.style +=
@@ -773,15 +851,8 @@ export class PanelManager {
             if (['left', 'right'].includes(this._settings.get_string('panel-position')))
                 icon.icon_size = Math.min(icon.icon_size,
                     this._settings.get_int('panel-height') - 12);
-            if (this._settings.get_string('app-menu-icon-style') === 'symbolic') {
-                icon.icon_name = configured.endsWith('-symbolic')
-                    ? configured
-                    : `${configured}-symbolic`;
-            } else {
-                icon.icon_name = configured.endsWith('-symbolic')
-                    ? configured.slice(0, -9)
-                    : configured;
-            }
+            icon.gicon = getLauncherIcon(configured,
+                this._settings.get_string('app-menu-icon-style') === 'symbolic');
         }
     }
 }

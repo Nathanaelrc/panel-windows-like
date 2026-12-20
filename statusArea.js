@@ -4,11 +4,21 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {getDesktopSettings, getPalette, isDarkColor} from './appearance.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as Util from 'resource:///org/gnome/shell/misc/util.js';
+import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {
-    boxLayoutProps, getBoxVertical, offsetBoxPointer, panelSide,
-    setBoxVertical, watchActorChildren,
+    getDesktopSettings,
+    getPalette,
+    getSystemAccent,
+    isDarkColor,
+    withAlpha,
+} from './appearance.js';
+import {
+    boxLayoutProps, closeContextMenu, getBoxVertical, offsetBoxPointer,
+    openContextMenu, panelSide, setBoxVertical, watchActorChildren,
 } from './compat.js';
+import {WorkspaceIndicator} from './panelExtras.js';
 
 // These boxes belong to Panel's internal layout. Reparenting existing actors
 // preserves extension indicators and their menus; verify box names in Shell 45-51.
@@ -20,7 +30,6 @@ export class StatusAreaManager {
         this._moved = [];
         this._menuSides = [];
         this._menuConnections = [];
-        this._menuFixes = new Set();
         this._menuStates = new Map();
         this._menuTimeouts = new Set();
         this._allocationTimeouts = new Map();
@@ -29,12 +38,82 @@ export class StatusAreaManager {
         this._statusWatchSignals = [];
         this._statusSyncId = 0;
         this._watchingStatus = false;
+        this._anchors = new Map();
+        this._anchoredMenus = new Set();
+    }
+
+    // Opens the real indicator menu for a point clicked on a Clutter.Clone of
+    // the status container, anchored to the panel that shows that clone.
+    activateAt(mirror, stageX, stageY, panel) {
+        if (!this._statusGroup)
+            return false;
+        const [mirrorX, mirrorY] = mirror.get_transformed_position();
+        const [containerX, containerY] = this._container.get_transformed_position();
+        const x = containerX + stageX - mirrorX;
+        const y = containerY + stageY - mirrorY;
+        const targets = [[this._trayButton, this._trayMenu, this._trayManager]];
+        for (const indicator of Object.values(Main.panel.statusArea)) {
+            if (indicator?.menu && indicator.container &&
+                this._statusGroup.contains(indicator.container))
+                targets.push([indicator.container, indicator.menu, Main.panel.menuManager]);
+        }
+        for (const [actor, menu, manager] of targets) {
+            if (!actor?.visible || !menu)
+                continue;
+            const [actorX, actorY] = actor.get_transformed_position();
+            const [width, height] = actor.get_transformed_size();
+            if (x < actorX || x >= actorX + width || y < actorY || y >= actorY + height)
+                continue;
+            if (menu.isOpen) {
+                closeContextMenu(menu);
+                return true;
+            }
+            this._anchors.set(menu, {
+                panel,
+                x: mirrorX + actorX - containerX + width / 2,
+                y: mirrorY + actorY - containerY + height / 2,
+            });
+            openContextMenu(menu, manager);
+            if (menu === this._trayMenu)
+                this._keepAbovePanel(menu);
+            return true;
+        }
+        return false;
+    }
+
+    _onMenuOpenState(menu, open) {
+        if (open) {
+            if (!this._anchors.has(menu) && this._anchoredMenus.delete(menu))
+                this._getMenuOffset(menu)?.reset();
+            return;
+        }
+        if (this._anchors.delete(menu))
+            this._anchoredMenus.add(menu);
+    }
+
+    _getMenuOffset(menu) {
+        return this._menuStates.get(menu)?.offset ??
+            (menu === this._trayMenu ? this._trayOffset : null);
     }
 
     enable() {
         this._menuSides = [];
         this._leftVisible = Main.panel._leftBox.visible;
         this._rightVertical = getBoxVertical(Main.panel._rightBox);
+        this._statusGroup = new St.BoxLayout({
+            style_class: 'zorin-status-group',
+            reactive: true,
+            track_hover: true,
+        });
+        this._container.insert_child_at_index(this._statusGroup, 0);
+        this._createTray();
+        for (const [actor, signal] of [
+            [this._statusGroup, 'notify::hover'],
+            [global.stage, 'notify::key-focus'],
+        ]) {
+            this._statusWatchSignals.push([actor,
+                actor.connect(signal, () => this._updateGroupHighlight())]);
+        }
         for (const actor of [Main.panel._rightBox]) {
             const parent = actor.get_parent();
             if (!parent)
@@ -46,7 +125,7 @@ export class StatusAreaManager {
                 index: children.indexOf(actor),
             });
             parent.remove_child(actor);
-            this._container.add_child(actor);
+            this._statusGroup.add_child(actor);
         }
 
         this._clockContainer = new St.BoxLayout({
@@ -73,13 +152,14 @@ export class StatusAreaManager {
                 dateMenu.y_align = Clutter.ActorAlign.CENTER;
             }
         }
-        this._container.add_child(this._clockContainer);
+        this._statusGroup.add_child(this._clockContainer);
         Main.panel._leftBox?.hide();
         Main.panel._rightBox.y_expand = true;
         Main.panel._rightBox.y_align = Clutter.ActorAlign.CENTER;
         Main.panel._rightBox?.show();
         this.updatePosition();
         this._watchMenus();
+        this._updateGroupHighlight();
         this._watchingStatus = true;
         this._statusWatchSignals.push(...watchActorChildren(
             Main.panel._rightBox, () => this._queueStatusSync()));
@@ -102,7 +182,83 @@ export class StatusAreaManager {
     }
 
     hasOpenMenu() {
-        return [...this._menuStates.keys()].some(menu => menu.isOpen);
+        return Boolean(this._trayMenu?.isOpen) ||
+            [...this._menuStates.keys()].some(menu => menu.isOpen);
+    }
+
+    _createTray() {
+        const button = new St.Button({
+            style_class: 'zorin-tray-toggle',
+            accessible_name: _('System shortcuts'),
+            can_focus: true,
+            toggle_mode: true,
+            child: new St.Icon({icon_name: 'pan-up-symbolic', icon_size: 16}),
+        });
+        this._statusGroup.add_child(button);
+        this._trayButton = button;
+        const menu = this._trayMenu = new PopupMenu.PopupMenu(
+            button, 0.5, panelSide(this._settings));
+        Main.layoutManager.uiGroup.add_child(menu.actor);
+        menu.actor.hide();
+        const manager = this._trayManager = Main.panel.menuManager;
+        manager.addMenu(menu);
+        const row = new PopupMenu.PopupBaseMenuItem({
+            style_class: 'zorin-tray-row',
+            reactive: false,
+            can_focus: false,
+            activate: false,
+        });
+        const tiles = new St.BoxLayout({style_class: 'zorin-tray-tiles'});
+        row.add_child(tiles);
+        menu.addMenuItem(row);
+        this._workspaceIndicator = new WorkspaceIndicator(tiles, this._settings, () => {
+            closeContextMenu(menu);
+            Main.overview.toggle();
+        });
+        if (GLib.find_program_in_path('gnome-control-center')) {
+            for (const [label, icon, page] of [
+                [_('Bluetooth'), 'bluetooth-active-symbolic', 'bluetooth'],
+                [_('VPN'), 'network-vpn-symbolic', 'network'],
+                [_('Settings'), 'emblem-system-symbolic', ''],
+            ]) {
+                const content = new St.BoxLayout({
+                    ...boxLayoutProps(true),
+                    style_class: 'zorin-tray-tile-content',
+                });
+                content.add_child(new St.Icon({icon_name: icon, icon_size: 20}));
+                content.add_child(new St.Label({text: label, x_align: Clutter.ActorAlign.CENTER}));
+                const tile = new St.Button({
+                    style_class: 'zorin-tray-tile',
+                    accessible_name: label,
+                    can_focus: true,
+                    child: content,
+                });
+                tile.connect('clicked', () => {
+                    closeContextMenu(menu);
+                    try {
+                        Util.trySpawn(['gnome-control-center', ...(page ? [page] : [])]);
+                    } catch (error) {
+                        Main.notifyError(_('Could not open Settings'), error.message);
+                    }
+                });
+                tiles.add_child(tile);
+            }
+        } else {
+            this._workspaceIndicator._button.bind_property(
+                'visible', button, 'visible', GObject.BindingFlags.SYNC_CREATE);
+        }
+        button.connect('clicked', () => {
+            if (menu.isOpen)
+                closeContextMenu(menu);
+            else
+                openContextMenu(menu, manager);
+        });
+        this._trayOffset = offsetBoxPointer(menu._boxPointer);
+        menu.connect('open-state-changed', (_menu, open) => {
+            button.checked = open;
+            this._onMenuOpenState(menu, open);
+            this._updateGroupHighlight();
+        });
     }
 
     disable() {
@@ -141,7 +297,6 @@ export class StatusAreaManager {
         for (const [menu, id] of this._menuConnections)
             menu.disconnect(id);
         this._menuConnections = [];
-        this._menuFixes.clear();
         for (const state of this._menuStates.values()) {
             const actor = state.actor;
             state.offset?.restore();
@@ -162,6 +317,20 @@ export class StatusAreaManager {
             pointer.updateArrowSide(side);
         }
         this._menuSides = [];
+        this._workspaceIndicator?.destroy();
+        this._workspaceIndicator = null;
+        this._anchors.clear();
+        this._anchoredMenus.clear();
+        this._trayOffset?.restore();
+        this._trayOffset = null;
+        if (this._trayMenu) {
+            closeContextMenu(this._trayMenu);
+            this._trayManager.removeMenu(this._trayMenu);
+            this._trayMenu.destroy();
+            this._trayMenu = null;
+            this._trayManager = null;
+        }
+        this._trayButton = null;
         for (const {actor, parent, index} of this._moved.reverse()) {
             actor.get_parent()?.remove_child(actor);
             if (actor.is_destroyed?.() || parent.is_destroyed?.())
@@ -170,6 +339,8 @@ export class StatusAreaManager {
         }
         this._clockContainer?.destroy();
         this._clockContainer = null;
+        this._statusGroup?.destroy();
+        this._statusGroup = null;
         if (this._rightVertical !== undefined) {
             setBoxVertical(Main.panel._rightBox, this._rightVertical);
             this._rightVertical = undefined;
@@ -196,9 +367,8 @@ export class StatusAreaManager {
         this._syncCompactIndicators();
         for (const indicator of Object.values(Main.panel.statusArea)) {
             const menu = indicator?.menu;
-            if (!menu || this._menuFixes.has(menu))
+            if (!menu || this._menuStates.has(menu))
                 continue;
-            this._menuFixes.add(menu);
             const menuActor = menu.actor;
             this._menuStates.set(menu, {
                 actor: menuActor,
@@ -209,7 +379,6 @@ export class StatusAreaManager {
             });
             const actorDestroyId = menuActor.connect('destroy', () => {
                 this._menuStates.delete(menu);
-                this._menuFixes.delete(menu);
                 this._menuConnections = this._menuConnections.filter(
                     ([object]) => object !== menuActor);
             });
@@ -259,6 +428,8 @@ export class StatusAreaManager {
             }
 
             const id = menu.connect('open-state-changed', (_menu, isOpen) => {
+                this._onMenuOpenState(menu, isOpen);
+                this._updateGroupHighlight();
                 if (isOpen) {
                     menu.actor.reactive = true;
                     this._syncPopupTheme(menu);
@@ -311,11 +482,13 @@ export class StatusAreaManager {
             pointer._userArrowSide = panelSide(this._settings);
             pointer.updateArrowSide(pointer._userArrowSide);
         }
-        const offset = this._menuStates.get(menu)?.offset;
+        const offset = this._getMenuOffset(menu);
         if (!offset)
             return;
-        const [panelX, panelY] = this._panel.get_transformed_position();
-        const [panelWidth, panelHeight] = this._panel.get_transformed_size();
+        const anchor = this._anchors.get(menu);
+        const panel = anchor?.panel ?? this._panel;
+        const [panelX, panelY] = panel.get_transformed_position();
+        const [panelWidth, panelHeight] = panel.get_transformed_size();
         const baseX = x - menu.actor.translation_x;
         const baseY = y - menu.actor.translation_y;
         const position = this._settings.get_string('panel-position');
@@ -329,6 +502,16 @@ export class StatusAreaManager {
             dx = panelX - 8 - (baseX + width);
         else
             dy = panelY - 8 - (baseY + height);
+        const monitor = anchor && Main.layoutManager.monitors[
+            Main.layoutManager.findIndexForActor(panel)];
+        if (monitor) {
+            const clamp = (value, start, length, size) =>
+                Math.max(start + 8, Math.min(start + length - size - 8, value));
+            if (position === 'left' || position === 'right')
+                dy = clamp(anchor.y - height / 2, monitor.y, monitor.height, height) - baseY;
+            else
+                dx = clamp(anchor.x - width / 2, monitor.x, monitor.width, width) - baseX;
+        }
         dx = Math.round(dx);
         dy = Math.round(dy);
         if (dx || dy)
@@ -338,6 +521,19 @@ export class StatusAreaManager {
     updatePosition() {
         const position = this._settings.get_string('panel-position');
         const vertical = position === 'left' || position === 'right';
+        const side = panelSide(this._settings);
+        if (this._trayMenu) {
+            closeContextMenu(this._trayMenu);
+            this._trayMenu._boxPointer.updateArrowSide(side);
+            this._trayButton.child.icon_name = {
+                top: 'pan-down-symbolic',
+                bottom: 'pan-up-symbolic',
+                left: 'pan-end-symbolic',
+                right: 'pan-start-symbolic',
+            }[position];
+        }
+        if (this._statusGroup)
+            setBoxVertical(this._statusGroup, vertical);
         setBoxVertical(Main.panel._rightBox, vertical);
         this._syncIndicatorGeometry();
         if (vertical)
@@ -567,5 +763,18 @@ export class StatusAreaManager {
 
     updateTheme() {
         this._syncPopupTheme();
+        this._updateGroupHighlight();
+    }
+
+    _updateGroupHighlight() {
+        const group = this._statusGroup;
+        if (!group)
+            return;
+        const focus = global.stage.get_key_focus();
+        const highlighted = group.hover || (focus && group.contains(focus)) ||
+            this.hasOpenMenu();
+        const accent = getSystemAccent() ?? getPalette(this._settings).text;
+        group.style = `spacing: ${this._settings.get_int('status-spacing')}px; ` +
+            `background-color: ${withAlpha(accent, highlighted ? 0.18 : 0.05)};`;
     }
 }

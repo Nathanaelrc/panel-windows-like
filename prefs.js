@@ -1,7 +1,10 @@
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
+import Pango from 'gi://Pango';
+import {getLauncherIcon} from './launcherIcons.js';
 import {applyStylePreset, STYLE_PRESETS} from './stylePresets.js';
 
 import {
@@ -69,6 +72,15 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
 
         panel.add(this._integerRow(
             settings, 'panel-height', _('Panel height'), 40, 72));
+        panel.add(this._fontFamilyRow(settings, 'panel-font-family'));
+        panel.add(this._previewRow(settings, 'panel'));
+        panel.add(this._integerRow(
+            settings, 'panel-font-size', _('Font size'), 8, 24));
+        panel.add(this._comboRow(
+            settings, 'panel-font-weight', _('Font weight'),
+            ['300', '400', '500', '600', '700', '800', '900', 'normal', 'bold'],
+            [_('Light'), _('Normal'), _('Medium'), _('Semibold'), _('Bold'),
+                _('Extra bold'), _('Black'), _('Normal (named)'), _('Bold (named)')]));
         panel.add(this._comboRow(
             settings, 'panel-position', _('Panel position'),
             ['bottom', 'top', 'left', 'right'],
@@ -137,12 +149,21 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
             [_('System theme icons'), _('Symbolic with color fallback')]));
         menu.add(this._integerRow(
             settings, 'menu-search-height', _('Search field height'), 32, 64));
+        menu.add(this._fontFamilyRow(settings, 'menu-font-family'));
+        menu.add(this._previewRow(settings, 'menu'));
+        menu.add(this._integerRow(
+            settings, 'menu-font-size', _('Font size'), 8, 24));
+        menu.add(this._comboRow(
+            settings, 'menu-font-weight', _('Font weight'),
+            ['300', '400', '500', '600', '700', '800', '900', 'normal', 'bold'],
+            [_('Light'), _('Normal'), _('Medium'), _('Semibold'), _('Bold'),
+                _('Extra bold'), _('Black'), _('Normal (named)'), _('Bold (named)')]));
         menu.add(this._switchRow(
             settings, 'menu-show-frequent', _('Show frequent applications'),
             _('Add a category populated by GNOME application usage.')));
         menu.add(this._switchRow(
             settings, 'menu-quick-answers', _('Quick answers and commands'),
-            _('Support = calculations, conversions, > commands, and ! web searches.')));
+            _('Support = calculations, conversions, > commands, ! web searches, and www: Google searches.')));
 
         behavior.add(this._switchRow(
             settings, 'show-running-apps', _('Show running applications'),
@@ -161,7 +182,7 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
             _('Show only windows located on the panel monitor.')));
         behavior.add(this._switchRow(
             settings, 'show-secondary-monitors', _('Taskbars on secondary monitors'),
-            _('Add a panel with an applications menu on every non-primary monitor.')));
+            _('Show the full panel, with system icons and clock, on every non-primary monitor.')));
         behavior.add(this._switchRow(
             settings, 'show-badges', _('Notification badges and progress'),
             _('Use Launcher API entries and GNOME notification counts.')));
@@ -173,7 +194,7 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
             _('Restore the same windows when pressed again.')));
         behavior.add(this._switchRow(
             settings, 'show-workspace-indicator', _('Workspace indicator'),
-            _('Click for Overview; scroll to change workspace.')));
+            _('Click for Overview. Scroll or press Page Up or Page Down to change workspace.')));
         behavior.add(this._shortcutRow(
             settings, 'menu-shortcut', _('Applications menu shortcut'),
             _('Example: <Super>Space or <Super><Alt>A. Clear it to disable.')));
@@ -349,6 +370,90 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
         return row;
     }
 
+    _fontFamilyRow(settings, key) {
+        const row = new Adw.ActionRow({title: _('Font family')});
+        const picker = new Gtk.FontButton({
+            level: Gtk.FontChooserLevel.FAMILY,
+            valign: Gtk.Align.CENTER,
+        });
+        const update = () => {
+            const font = new Pango.FontDescription();
+            font.set_family(settings.get_string(key).trim() || 'Sans');
+            picker.set_font_desc(font);
+        };
+        const id = settings.connect(`changed::${key}`, update);
+        picker.connect('destroy', () => settings.disconnect(id));
+        picker.connect('font-set', () => {
+            const family = picker.get_font_desc()?.get_family();
+            if (family)
+                settings.set_string(key, family);
+        });
+        update();
+        row.add_suffix(picker);
+        row.activatable_widget = picker;
+        return row;
+    }
+
+    _previewRow(settings, prefix) {
+        const row = new Adw.ActionRow({title: _('Live preview')});
+        const sample = new Gtk.Box({spacing: 8, valign: Gtk.Align.CENTER});
+        const icon = new Gtk.Image({icon_name: 'view-app-grid-symbolic'});
+        const label = new Gtk.Label({
+            label: _('Applications menu'),
+            max_width_chars: 18,
+            ellipsize: Pango.EllipsizeMode.END,
+        });
+        sample.append(icon);
+        sample.append(label);
+        row.add_suffix(sample);
+        const provider = new Gtk.CssProvider();
+        sample.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+        icon.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+        const style = Adw.StyleManager.get_default();
+        const color = (key, fallback) => {
+            const rgba = new Gdk.RGBA();
+            return rgba.parse(settings.get_string(key)) ? rgba.to_string() : fallback;
+        };
+        const update = () => {
+            const mode = settings.get_string('appearance-mode');
+            const dark = mode === 'dark' || (mode !== 'light' && style.dark);
+            const background = dark ? '#161b23' : '#f7f8fa';
+            const text = dark ? '#f7f8fa' : '#242830';
+            const custom = mode === 'custom';
+            const accent = settings.get_boolean('use-system-accent')
+                ? style.get_accent_color_rgba?.()?.to_string() ?? '#397fc4'
+                : color('panel-accent-color', '#397fc4');
+            const font = new Pango.FontDescription();
+            font.set_family(settings.get_string(`${prefix}-font-family`).trim() || 'Sans');
+            font.set_absolute_size(settings.get_int(`${prefix}-font-size`) * Pango.SCALE);
+            const weight = settings.get_string(`${prefix}-font-weight`);
+            font.set_weight(weight === 'bold' ? 700 : Number(weight) || 400);
+            const attributes = new Pango.AttrList();
+            attributes.insert(Pango.attr_font_desc_new(font));
+            label.attributes = attributes;
+            icon.pixel_size = settings.get_int(prefix === 'panel' ? 'icon-size' : 'menu-icon-size');
+            provider.load_from_string(`box {
+                background-color: ${custom ? color('panel-background-color', background) : background};
+                color: ${custom ? color('panel-text-color', text) : text};
+                border: 1px solid ${custom ? color('panel-border-color', text) : 'transparent'};
+                border-radius: 8px;
+                padding: 4px 8px;
+            } image { color: ${accent}; }`);
+        };
+        const settingsId = settings.connect('changed', update);
+        const styleId = style.connect('notify::dark', update);
+        const accentId = typeof style.get_accent_color_rgba === 'function'
+            ? style.connect('notify::accent-color', update) : 0;
+        sample.connect('destroy', () => {
+            settings.disconnect(settingsId);
+            style.disconnect(styleId);
+            if (accentId)
+                style.disconnect(accentId);
+        });
+        update();
+        return row;
+    }
+
     _shortcutRow(settings, key, title, subtitle) {
         const row = new Adw.ActionRow({title, subtitle});
         const entry = new Gtk.Entry({
@@ -369,19 +474,21 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
 
     _iconRow(settings, key, title, subtitle) {
         const row = new Adw.ActionRow({title, subtitle});
-        const preview = new Gtk.Image({
-            icon_name: settings.get_string(key),
-            pixel_size: 28,
-        });
+        const preview = new Gtk.Image({pixel_size: 28});
         const entry = new Gtk.Entry({
             text: settings.get_string(key),
             valign: Gtk.Align.CENTER,
             width_chars: 22,
         });
-        entry.connect('notify::text', () => {
-            preview.icon_name = entry.text;
-            settings.set_string(key, entry.text);
-        });
+        settings.bind(key, entry, 'text', Gio.SettingsBindFlags.DEFAULT);
+        const update = () => {
+            preview.gicon = getLauncherIcon(entry.text,
+                settings.get_string('app-menu-icon-style') === 'symbolic');
+        };
+        entry.connect('notify::text', update);
+        const styleId = settings.connect('changed::app-menu-icon-style', update);
+        preview.connect('destroy', () => settings.disconnect(styleId));
+        update();
         row.add_prefix(preview);
         row.add_suffix(entry);
         row.activatable_widget = entry;
@@ -391,7 +498,7 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
     _iconPresetRow(settings) {
         const row = new Adw.ActionRow({
             title: _('Distribution icons'),
-            subtitle: _('Choose a ready-made icon from the system theme.'),
+            subtitle: _('Choose a distribution icon. A generic launcher icon is used if it is unavailable.'),
         });
         const box = new Gtk.Box({spacing: 8});
         const presets = [
@@ -411,7 +518,7 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
                 spacing: 4,
             });
             content.append(new Gtk.Image({
-                icon_name: iconName,
+                gicon: getLauncherIcon(iconName, iconName.endsWith('-symbolic')),
                 pixel_size: 32,
                 halign: Gtk.Align.CENTER,
             }));

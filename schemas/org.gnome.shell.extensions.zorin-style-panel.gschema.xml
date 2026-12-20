@@ -19,6 +19,31 @@
       <summary>Panel height</summary>
       <description>Logical panel height before theme scaling.</description>
     </key>
+    <key name="panel-font-family" type="s">
+      <default>'Sans'</default>
+      <summary>Panel font family</summary>
+      <description>Font family used for panel text.</description>
+    </key>
+    <key name="panel-font-size" type="i">
+      <default>12</default>
+      <range min="8" max="24"/>
+      <summary>Panel font size</summary>
+    </key>
+    <key name="panel-font-weight" type="s">
+      <default>'400'</default>
+      <choices>
+        <choice value='300'/>
+        <choice value='400'/>
+        <choice value='500'/>
+        <choice value='600'/>
+        <choice value='700'/>
+        <choice value='800'/>
+        <choice value='900'/>
+        <choice value='normal'/>
+        <choice value='bold'/>
+      </choices>
+      <summary>Panel font weight</summary>
+    </key>
     <key name="appearance-mode" type="s">
       <default>'system'</default>
       <choices>
@@ -136,6 +161,31 @@
       <range min="32" max="64"/>
       <summary>Applications menu search height</summary>
     </key>
+    <key name="menu-font-family" type="s">
+      <default>'Sans'</default>
+      <summary>Applications menu font family</summary>
+      <description>Font family used for applications menu text.</description>
+    </key>
+    <key name="menu-font-size" type="i">
+      <default>12</default>
+      <range min="8" max="24"/>
+      <summary>Applications menu font size</summary>
+    </key>
+    <key name="menu-font-weight" type="s">
+      <default>'400'</default>
+      <choices>
+        <choice value='300'/>
+        <choice value='400'/>
+        <choice value='500'/>
+        <choice value='600'/>
+        <choice value='700'/>
+        <choice value='800'/>
+        <choice value='900'/>
+        <choice value='normal'/>
+        <choice value='bold'/>
+      </choices>
+      <summary>Applications menu font weight</summary>
+    </key>
     <key name="icon-size" type="i">
       <default>30</default>
       <range min="20" max="48"/>
@@ -208,9 +258,9 @@
       <description>Scroll over an application icon to cycle its windows.</description>
     </key>
     <key name="show-desktop-button" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Show desktop button</summary>
-      <description>Show a button at the panel edge that minimizes all windows.</description>
+      <description>Show a button at the panel edge that minimizes windows on the active workspace.</description>
     </key>
     <key name="show-workspace-indicator" type="b">
       <default>false</default>
@@ -245,7 +295,7 @@
       <description>Make the panel translucent unless a window is maximized.</description>
     </key>
     <key name="use-system-accent" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Use system accent</summary>
       <description>Use the GNOME accent color for active indicators and the applications menu (GNOME 47+).</description>
     </key>
@@ -257,7 +307,7 @@
     <key name="menu-quick-answers" type="b">
       <default>true</default>
       <summary>Calculator and commands</summary>
-      <description>Search field understands = math, > commands and ! web searches.</description>
+      <description>Search field understands = math, > commands, ! web searches and www: Google searches.</description>
     </key>
     <key name="menu-shortcut" type="as">
       <default>[]</default>
@@ -275,9 +325,9 @@
       <description>Place the applications menu button beside centered taskbar icons.</description>
     </key>
     <key name="show-secondary-monitors" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Taskbars on secondary monitors</summary>
-      <description>Create compact taskbars with an applications menu on non-primary monitors.</description>
+      <description>Show the full taskbar, including system icons, clock and desktop button, on non-primary monitors.</description>
     </key>
   </schema>
 </schemalist>

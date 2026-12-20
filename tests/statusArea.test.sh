@@ -3,6 +3,13 @@ set -euo pipefail
 
 uuid=zorin-style-panel@tuusuario.local
 if [[ "${1:-}" != inner ]]; then
+    if [[ -n "${EXPECTED_SHELL_MAJOR:-}" ]]; then
+        shell_version=$(gnome-shell --version)
+        if [[ "$shell_version" != "GNOME Shell ${EXPECTED_SHELL_MAJOR}."* ]]; then
+            printf 'Expected GNOME Shell %s, found %s\n' "$EXPECTED_SHELL_MAJOR" "$shell_version" >&2
+            exit 1
+        fi
+    fi
     root=$(cd "$(dirname "$0")/.." && pwd)
     test_dir=$(mktemp -d /tmp/panel-status-test.XXXXXX)
     trap 'rm -r -- "$test_dir"' EXIT

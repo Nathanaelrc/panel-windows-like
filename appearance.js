@@ -86,6 +86,19 @@ export function withAlpha(css, alpha) {
     return `rgba(${color.red}, ${color.green}, ${color.blue}, ${alpha})`;
 }
 
+export function getFontStyle(settings, prefix) {
+    const family = (settings.get_string(`${prefix}-font-family`)
+        .replace(/[\r\n\f]/g, ' ').trim() || 'Sans').replace(/["\\]/g, '\\$&');
+    const size = settings.get_int(`${prefix}-font-size`);
+    const configuredWeight = settings.get_string(`${prefix}-font-weight`);
+    const weight = /^(?:300|400|500|600|700|800|900|normal|bold)$/.test(configuredWeight)
+        ? configuredWeight
+        : '400';
+    return `font-family: "${family}"; ` +
+        `font-size: ${size}px; ` +
+        `font-weight: ${weight};`;
+}
+
 export function getPalette(settings) {
     const mode = settings.get_string('appearance-mode');
     if (mode === 'custom') {

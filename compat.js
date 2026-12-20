@@ -21,6 +21,12 @@ export function closeContextMenu(menu) {
     menu.close(SHELL_MAJOR >= 51 ? {animate: false} : BoxPointer.PopupAnimation.NONE);
 }
 
+export function isContextMenuKey(event) {
+    const key = event.get_key_symbol();
+    return key === Clutter.KEY_Menu ||
+        (key === Clutter.KEY_F10 && (event.get_state() & Clutter.ModifierType.SHIFT_MASK) !== 0);
+}
+
 export function boxLayoutProps(vertical = false) {
     if ('orientation' in St.BoxLayout.prototype) {
         return {orientation: vertical

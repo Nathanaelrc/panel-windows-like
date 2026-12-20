@@ -8,15 +8,21 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import * as Search from 'resource:///org/gnome/shell/ui/search.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
-import {applyTheme, getAccent, isDarkColor, withAlpha} from './appearance.js';
 import {
-    boxLayoutProps, closeContextMenu, getScaleFactor, openContextMenu, setScrollChild,
+    applyTheme,
+    getAccent,
+    getFontStyle,
+    isDarkColor,
+    withAlpha,
+} from './appearance.js';
+import {
+    boxLayoutProps, closeContextMenu, getScaleFactor, isContextMenuKey, openContextMenu, setScrollChild,
 } from './compat.js';
 import {parseQuickAction} from './quickActions.js';
+import {normalizeSearchText, scanFiles} from './fileSearch.js';
 
 const N_ = x => x;
 
@@ -41,8 +47,10 @@ export class ApplicationsMenuManager {
         this._overlay = null;
         this._actor = null;
         this._monitorSignal = 0;
-        this._revealId = 0;
         this._searchCloseId = 0;
+        this._fileSearchId = 0;
+        this._fileSearch = null;
+        this._fileQuery = '';
         this._isOpen = false;
         this._powerSignals = [];
         this._powerActionId = 0;
@@ -69,6 +77,9 @@ export class ApplicationsMenuManager {
                 this._refreshApplications();
             });
         this._settingSignals = [
+            settings.connect('changed::center-taskbar', () => this._position()),
+            settings.connect('changed::center-launcher', () => this._position()),
+            settings.connect('changed::menu-quick-answers', () => this._refreshApplications()),
             settings.connect('changed::menu-show-frequent', () => {
                 if (!this._frequentButton)
                     return;
@@ -102,6 +113,9 @@ export class ApplicationsMenuManager {
             'menu-icon-size',
             'menu-search-height',
             'menu-application-icon-style',
+            'menu-font-family',
+            'menu-font-size',
+            'menu-font-weight',
         ]) {
             this._settingSignals.push(settings.connect(`changed::${key}`, () => {
                 this.updateLayout();
@@ -204,7 +218,7 @@ export class ApplicationsMenuManager {
             this._createCategories(), 'zorin-category-scroll'));
         body.add_child(this._createAppColumn());
         this._actor.add_child(body);
-        this._actor.add_child(this._systemSearch);
+        this._actor.add_child(this._searchAppColumn);
         this._actor.add_child(this._createPowerControls());
 
         Main.layoutManager.uiGroup.add_child(this._overlay);
@@ -221,6 +235,8 @@ export class ApplicationsMenuManager {
         this._systemActions.forceUpdate();
         this._syncPowerControls();
         Main.overview.hide();
+        if (this._search)
+            this._search.set_text('');
         this._selectedCategory = CATEGORY_DEFINITIONS[0];
         this._syncCategoryStyles();
         this._refreshApplications();
@@ -240,10 +256,9 @@ export class ApplicationsMenuManager {
 
     close() {
         this._destroyAppContextMenu();
-        if (this._revealId) {
-            GLib.source_remove(this._revealId);
-            this._revealId = 0;
-        }
+        this._queueFileSearch('');
+        if (this._search)
+            this._search.set_text('');
         if (this._powerActionId) {
             GLib.source_remove(this._powerActionId);
             this._powerActionId = 0;
@@ -275,10 +290,6 @@ export class ApplicationsMenuManager {
         this._installedApps = null;
         this._categoryCache.clear();
         this._renderedApps = null;
-        if (this._systemSearch) {
-            this._systemSearch.setTerms([]);
-            this._searchAlive = false;
-        }
         if (this._searchCloseId) {
             GLib.source_remove(this._searchCloseId);
             this._searchCloseId = 0;
@@ -304,7 +315,8 @@ export class ApplicationsMenuManager {
         if (!this._actor)
             return;
         const palette = applyTheme(this._actor, this._settings,
-            `border-radius: ${this._settings.get_int('menu-radius')}px;`);
+            `border-radius: ${this._settings.get_int('menu-radius')}px; ` +
+            getFontStyle(this._settings, 'menu'));
         this._actor.style += ` background-color: ${withAlpha(palette.background, 1)};`;
         const accent = getAccent(this._settings);
         if (this._searchBox) {
@@ -333,6 +345,8 @@ export class ApplicationsMenuManager {
             ...(this._categoryButtons ?? []),
             ...(this._sidebarButtons ?? []),
             ...(this._appList?.get_children() ?? []),
+            ...(this._searchAppList?.get_children() ?? []),
+            ...(this._searchFileList?.get_children() ?? []),
         ]) {
             if (button instanceof St.Button)
                 this._styleRow(button);
@@ -354,6 +368,8 @@ export class ApplicationsMenuManager {
             `max-width: ${this._settings.get_int('menu-category-width')}px;`;
         this._appList.style =
             `spacing: ${this._settings.get_int('menu-item-spacing')}px;`;
+        this._searchAppList.style = this._appList.style;
+        this._searchFileList.style = this._appList.style;
         this._updateColumnWidths();
         this._syncCategoryStyles();
         this._position();
@@ -408,7 +424,7 @@ export class ApplicationsMenuManager {
     }
 
     _createSidebar() {
-        const sidebar = this._sidebar = new St.BoxLayout({
+        const sidebar = new St.BoxLayout({
             style_class: 'zorin-app-menu-sidebar',
             ...boxLayoutProps(true),
             y_expand: true,
@@ -442,11 +458,9 @@ export class ApplicationsMenuManager {
         return sidebar;
     }
 
-    _sidebarItem(label, iconName, callback, prominent = false) {
+    _sidebarItem(label, iconName, callback) {
         const button = new St.Button({
-            style_class: prominent
-                ? 'zorin-app-menu-user'
-                : 'zorin-app-menu-sidebar-item',
+            style_class: 'zorin-app-menu-sidebar-item',
             can_focus: true,
             x_expand: true,
             accessible_name: label,
@@ -480,14 +494,12 @@ export class ApplicationsMenuManager {
         this._styleRow(button);
         this._watchRowHighlight(button);
         button.connect('clicked', callback);
-        if (!this._sidebarButtons)
-            this._sidebarButtons = [];
         this._sidebarButtons.push(button);
         return button;
     }
 
     _createCategories() {
-        const container = this._categories = new St.BoxLayout({
+        const container = new St.BoxLayout({
             style_class: 'zorin-app-menu-categories',
             ...boxLayoutProps(true),
         });
@@ -570,79 +582,41 @@ export class ApplicationsMenuManager {
             y_expand: true,
         });
         setScrollChild(scroll, this._appList);
-        this._systemSearch = new Search.SearchResultsView();
-        this._systemSearch.add_style_class_name('zorin-system-search');
-        // Shell providers can complete after the view is destroyed. Guard its
-        // internal completion hook; verify this API on Shell upgrades.
-        this._searchAlive = true;
-        const updateResults = this._systemSearch._updateResults;
-        if (typeof updateResults === 'function') {
-            this._systemSearch._updateResults = (...args) => {
-                if (this._searchAlive)
-                    updateResults.call(this._systemSearch, ...args);
-            };
-        }
-        const appProvider = this._systemSearch._providers.find(
-            provider => provider.id === 'applications');
-        if (appProvider?.createResultObject) {
-            const createResult = appProvider.createResultObject.bind(appProvider);
-            appProvider.createResultObject = meta => {
-                const result = createResult(meta);
-                if (result.icon?._setSizeManually) {
-                    result.icon.setIconSize(32);
-                    const label = result.icon.label;
-                    if (label) {
-                        label.clutter_text.line_wrap = true;
-                        label.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
-                    }
-                }
-                return result;
-            };
-        }
-        this._systemSearch.hide();
-        this._watchSearchResults();
         column.add_child(scroll);
         this._appScroll = scroll;
-        return column;
-    }
 
-    _watchSearchResults() {
-        const watched = new WeakSet();
-        const watchButton = button => {
-            if (!(button instanceof St.Button) || watched.has(button))
-                return;
-            watched.add(button);
-            button.connect('clicked', () => this._queueSearchClose());
-        };
-        const watchDisplay = display => {
-            const container = display._grid ?? display._content;
-            if (!container)
-                return;
-            // Shell centers its application grid for the full-screen Overview;
-            // align it with the other providers inside this smaller menu.
-            if (display._grid?.get_parent()) {
-                const grid = display._grid;
-                const holder = grid.get_parent();
-                const resultBin = display._resultDisplayBin;
-                if (holder instanceof St.Bin && resultBin instanceof St.Bin &&
-                    resultBin.get_child() === holder) {
-                    holder.set_child(null);
-                    const row = new St.BoxLayout({x_expand: true});
-                    row.add_child(grid);
-                    resultBin.set_child(row);
-                    holder.destroy();
-                }
-            }
-            watchButton(display.providerInfo);
-            container.connect('child-added', (_container, child) => watchButton(child));
-            for (const child of container.get_children())
-                watchButton(child);
-        };
-        // SearchResultsView's provider containers are internal Shell APIs.
-        const content = this._systemSearch._content;
-        content.connect('child-added', (_content, display) => watchDisplay(display));
-        for (const display of content.get_children())
-            watchDisplay(display);
+        this._searchAppList = new St.BoxLayout({
+            ...boxLayoutProps(true),
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+        });
+        const searchScroll = new St.ScrollView({
+            style_class: 'zorin-app-list-scroll',
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            x_expand: true,
+            y_expand: true,
+        });
+        this._searchFileList = new St.BoxLayout({
+            ...boxLayoutProps(true),
+        });
+        const results = new St.BoxLayout({
+            style_class: 'zorin-app-list',
+            ...boxLayoutProps(true),
+        });
+        results.add_child(this._searchAppList);
+        results.add_child(this._searchFileList);
+        setScrollChild(searchScroll, results);
+        this._searchAppColumn = new St.BoxLayout({
+            style_class: 'zorin-app-menu-app-column',
+            ...boxLayoutProps(true),
+            x_expand: true,
+            y_expand: true,
+        });
+        this._searchAppColumn.add_child(searchScroll);
+        this._searchAppScroll = searchScroll;
+        this._searchAppColumn.hide();
+        return column;
     }
 
     _queueSearchClose() {
@@ -668,7 +642,7 @@ export class ApplicationsMenuManager {
         }));
         this._search = new St.Entry({
             style_class: 'zorin-app-menu-search',
-            hint_text: _('Search apps, files and settings'),
+            hint_text: _('Search apps and files, or type www:'),
             can_focus: true,
             x_expand: true,
         });
@@ -696,15 +670,18 @@ export class ApplicationsMenuManager {
                     this._runQuickAction();
                     return Clutter.EVENT_STOP;
                 }
-                if (this._systemSearch.visible) {
-                    this._systemSearch.activateDefault();
-                    this._queueSearchClose();
+                const first = this._firstSearchResult();
+                if (first?._zorinActivate) {
+                    first._zorinActivate();
                     return Clutter.EVENT_STOP;
                 }
             } else if (symbol === Clutter.KEY_Down &&
-                       this._systemSearch.visible) {
-                this._systemSearch.navigateFocus(St.DirectionType.DOWN);
-                return Clutter.EVENT_STOP;
+                       (this._searchAppColumn.visible || this._quickRow.visible)) {
+                const first = this._firstSearchResult() ?? (this._quickRow.visible ? this._quickRow : null);
+                if (first) {
+                    first.grab_key_focus();
+                    return Clutter.EVENT_STOP;
+                }
             } else if (symbol === Clutter.KEY_Escape) {
                 this.close();
                 return Clutter.EVENT_STOP;
@@ -745,7 +722,8 @@ export class ApplicationsMenuManager {
     }
 
     _updateQuickRow(text) {
-        this._quickAction = this._settings.get_boolean('menu-quick-answers')
+        const isGoogle = /^www:/i.test(text);
+        this._quickAction = this._settings.get_boolean('menu-quick-answers') || isGoogle
             ? parseQuickAction(text)
             : null;
         const action = this._quickAction;
@@ -758,6 +736,7 @@ export class ApplicationsMenuManager {
             units: ['accessories-calculator-symbolic', action.text, _('Enter to copy')],
             command: ['utilities-terminal-symbolic', action.text, _('Enter to run')],
             web: ['web-browser-symbolic', _('Search the web for "%s"').format(action.text), _('Enter to open')],
+            google: ['web-browser-symbolic', _('Search Google for "%s"').format(action.text), _('Enter to open')],
         }[action.type];
         [this._quickIcon.icon_name, this._quickLabel.text, this._quickHint.text] = presentation;
         this._quickRow.show();
@@ -776,6 +755,8 @@ export class ApplicationsMenuManager {
                 Gio.AppInfo.create_from_commandline(
                     action.value, null, Gio.AppInfoCreateFlags.NONE)
                     .launch([], context);
+            } else if (action.type === 'google') {
+                Gio.AppInfo.launch_default_for_uri(action.value, context);
             } else {
                 Gio.AppInfo.launch_default_for_uri(
                     `https://duckduckgo.com/?q=${encodeURIComponent(action.value)}`,
@@ -790,17 +771,26 @@ export class ApplicationsMenuManager {
     _refreshApplications() {
         if (!this._appList)
             return;
-        const query = this._search?.get_text().trim().toLocaleLowerCase() ?? '';
-        this._updateQuickRow(this._search?.get_text() ?? '');
+        const query = this._search?.get_text().trim() ?? '';
+        this._updateQuickRow(query);
+        const web = /^www:/i.test(query);
+        this._queueFileSearch(!this._quickAction && !web ? query : '');
         if (query.length > 0) {
             this._body.hide();
-            this._systemSearch.show();
-            this._systemSearch.setTerms(query.split(/\s+/));
+            this._searchAppColumn.visible = !web;
+            const apps = web ? [] : this._getSearchApplications(query);
+            if (this._renderedSearchApps?.length === apps.length &&
+                this._renderedSearchApps.every((app, index) => app === apps[index]))
+                return;
+            this._renderedSearchApps = apps;
+            this._searchAppList.destroy_all_children();
+            this._searchAppScroll.vadjustment.value = 0;
+            for (const app of apps)
+                this._searchAppList.add_child(this._createAppItem(app));
             return;
         }
 
-        this._systemSearch.setTerms([]);
-        this._systemSearch.hide();
+        this._searchAppColumn?.hide();
         this._body.show();
         const apps = this._getCategoryApplications();
         if (this._renderedApps?.length === apps.length &&
@@ -813,9 +803,7 @@ export class ApplicationsMenuManager {
         if (apps.length === 0) {
             this._appList.add_child(new St.Label({
                 style_class: 'zorin-app-list-empty',
-                text: query
-                    ? _('No matching applications')
-                    : _('No applications'),
+                text: _('No applications'),
                 x_align: Clutter.ActorAlign.CENTER,
                 y_align: Clutter.ActorAlign.CENTER,
                 x_expand: true,
@@ -828,23 +816,168 @@ export class ApplicationsMenuManager {
             this._appList.add_child(this._createAppItem(app));
     }
 
+    _firstSearchResult() {
+        return this._searchAppList.get_first_child() ??
+            this._searchFileList.get_children().find(child => child instanceof St.Button);
+    }
+
+    _queueFileSearch(query) {
+        if (query === this._fileQuery)
+            return;
+        this._fileQuery = query;
+        if (this._fileSearchId) {
+            GLib.source_remove(this._fileSearchId);
+            this._fileSearchId = 0;
+        }
+        this._fileSearch?.cancel();
+        this._fileSearch = null;
+        this._searchFileList.destroy_all_children();
+        if (!query)
+            return;
+        this._showFileSearchMessage(_('Searching files…'));
+        this._fileSearchId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            this._fileSearchId = 0;
+            this._requestFileResults(query);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _showFileSearchMessage(text) {
+        this._searchFileList.add_child(new St.Label({
+            style_class: 'zorin-app-list-empty',
+            text,
+            x_align: Clutter.ActorAlign.CENTER,
+        }));
+    }
+
+    _requestIndexedFiles(query, cancellable) {
+        return new Promise((resolve, reject) => {
+            Gio.DBus.session.call('org.gnome.Nautilus', '/org/gnome/Nautilus/SearchProvider',
+                'org.gnome.Shell.SearchProvider2', 'GetInitialResultSet',
+                new GLib.Variant('(as)', [query.split(/\s+/)]), new GLib.VariantType('(as)'),
+                Gio.DBusCallFlags.NONE, 8000, cancellable, (bus, result) => {
+                    try {
+                        resolve(bus.call_finish(result).deepUnpack()[0]);
+                    } catch (error) {
+                        reject(error);
+                    }
+                });
+        });
+    }
+
+    async _requestFileResults(query) {
+        const request = this._fileSearch = new Gio.Cancellable();
+        const [indexed, scanned] = await Promise.allSettled([
+            this._requestIndexedFiles(query, request),
+            scanFiles(query, request),
+        ]);
+        if (this._fileSearch !== request)
+            return;
+        this._fileSearch = null;
+        if (indexed.status === 'rejected' && scanned.status === 'rejected') {
+            this._searchFileList.destroy_all_children();
+            this._showFileSearchMessage(_('File search unavailable'));
+            logError(scanned.reason, 'Zorin Style Panel: file search failed');
+            return;
+        }
+        this._showFileResults([
+            ...indexed.value ?? [],
+            ...scanned.value ?? [],
+        ]);
+    }
+
+    _showFileResults(entries) {
+        this._searchFileList.destroy_all_children();
+        const seen = new Set();
+        const files = [];
+        for (const entry of entries) {
+            const result = typeof entry === 'string'
+                ? {file: entry.startsWith('file://') ? Gio.File.new_for_uri(entry) : null}
+                : entry;
+            const uri = result.file?.is_native() ? result.file.get_uri() : null;
+            if (!uri || seen.has(uri))
+                continue;
+            seen.add(uri);
+            files.push(result);
+            if (files.length === 20)
+                break;
+        }
+        if (files.length === 0) {
+            if (!this._searchAppList.get_first_child())
+                this._showFileSearchMessage(_('No matching apps or files'));
+            return;
+        }
+        this._showFileSearchMessage(_('Files'));
+        for (const {file, icon: gicon} of files) {
+            const name = GLib.filename_display_basename(file.get_path());
+            const icon = gicon
+                ? new St.Icon({gicon})
+                : new St.Icon({icon_name: 'text-x-generic-symbolic'});
+            this._searchFileList.add_child(this._createResultRow(
+                name, file.get_parse_name(), icon, () => {
+                    try {
+                        Gio.AppInfo.launch_default_for_uri(file.get_uri(),
+                            global.create_app_launch_context(0, -1));
+                        this.close();
+                    } catch (error) {
+                        Main.notifyError(_('Could not open file'), error.message);
+                    }
+                }));
+        }
+    }
+
     _getCategoryApplications() {
-        this._installedApps ??= this._appSystem.get_installed()
-            .filter(info => info.should_show())
-            .sort((a, b) => a.get_name().localeCompare(b.get_name()));
+        const installed = this._getInstalledApplications();
         const categories = this._selectedCategory?.[1];
         const key = categories?.join(';') ?? '__all__';
         if (key === '__frequent__') {
             const ids = Shell.AppUsage.get_default().get_most_used()
                 .slice(0, 12).map(app => app.get_id());
-            return this._installedApps.filter(app => ids.includes(app.get_id()))
+            return installed.filter(app => ids.includes(app.get_id()))
                 .sort((a, b) => ids.indexOf(a.get_id()) - ids.indexOf(b.get_id()));
         }
         if (!this._categoryCache.has(key)) {
-            this._categoryCache.set(key, this._installedApps.filter(info =>
+            this._categoryCache.set(key, installed.filter(info =>
                 this._matchesCategory(info)));
         }
         return this._categoryCache.get(key);
+    }
+
+    _getInstalledApplications() {
+        this._installedApps ??= this._appSystem.get_installed()
+            .filter(info => info.should_show())
+            .sort((a, b) => a.get_name().localeCompare(b.get_name()));
+        return this._installedApps;
+    }
+
+    _getSearchApplications(query) {
+        const normalize = normalizeSearchText;
+        const phrase = normalize(query);
+        if (!phrase)
+            return [];
+        const terms = phrase.split(' ');
+        const matches = [];
+        for (const app of this._getInstalledApplications()) {
+            const name = normalize(app.get_name());
+            let rank;
+            if (name === phrase)
+                rank = 0;
+            else if (name.startsWith(phrase))
+                rank = 1;
+            else if (terms.every(term => name.includes(term)))
+                rank = 2;
+            else {
+                const details = normalize([
+                    name, app.get_description?.(), app.get_id(),
+                    app.get_categories?.(), ...(app.get_keywords?.() ?? []),
+                ].join(' '));
+                if (!terms.every(term => details.includes(term)))
+                    continue;
+                rank = 3;
+            }
+            matches.push({app, rank});
+        }
+        return matches.sort((a, b) => a.rank - b.rank).slice(0, 100).map(({app}) => app);
     }
 
     _matchesCategory(app) {
@@ -860,10 +993,36 @@ export class ApplicationsMenuManager {
     }
 
     _createAppItem(appInfo) {
+        const button = this._createResultRow(appInfo.get_name(),
+            appInfo.get_description?.() ?? '', this._createApplicationIcon(appInfo), () => {
+                this.close();
+                const app = Shell.AppSystem.get_default().lookup_app(appInfo.get_id());
+                if (app)
+                    app.activate();
+                else
+                    appInfo.launch([], global.create_app_launch_context(0, -1));
+            });
+        button.connect('button-press-event', (_actor, event) => {
+            if (event.get_button() !== Clutter.BUTTON_SECONDARY)
+                return Clutter.EVENT_PROPAGATE;
+            this._openAppContextMenu(button, appInfo, event);
+            return Clutter.EVENT_STOP;
+        });
+        button.connect('key-press-event', (_actor, event) => {
+            if (!isContextMenuKey(event))
+                return Clutter.EVENT_PROPAGATE;
+            this._openAppContextMenu(button, appInfo, event);
+            return Clutter.EVENT_STOP;
+        });
+        return button;
+    }
+
+    _createResultRow(name, descriptionText, icon, activate) {
         const button = new St.Button({
             style_class: 'zorin-app-menu-item',
             can_focus: true,
             x_expand: true,
+            accessible_name: name,
         });
         const box = new St.BoxLayout({
             x_expand: true,
@@ -876,7 +1035,7 @@ export class ApplicationsMenuManager {
             y_align: Clutter.ActorAlign.CENTER,
             y_expand: false,
         });
-        iconBin.set_child(this._createApplicationIcon(appInfo));
+        iconBin.set_child(icon);
         box.add_child(iconBin);
         const text = new St.BoxLayout({
             ...boxLayoutProps(true),
@@ -885,7 +1044,7 @@ export class ApplicationsMenuManager {
             y_align: Clutter.ActorAlign.CENTER,
         });
         const title = new St.Label({
-            text: appInfo.get_name(),
+            text: name,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style_class: 'zorin-app-menu-item-title',
@@ -893,7 +1052,6 @@ export class ApplicationsMenuManager {
         title.clutter_text.set_line_wrap(false);
         title.clutter_text.ellipsize = 3;
         text.add_child(title);
-        const descriptionText = appInfo.get_description?.() ?? '';
         if (descriptionText) {
             const description = new St.Label({
                 text: descriptionText,
@@ -912,21 +1070,8 @@ export class ApplicationsMenuManager {
         button._rowIconBin = iconBin;
         this._styleRow(button);
         this._watchRowHighlight(button);
-        button.connect('clicked', () => {
-            this.close();
-            const app = Shell.AppSystem.get_default()
-                .lookup_app(appInfo.get_id());
-            if (app)
-                app.activate();
-            else
-                appInfo.launch([], global.create_app_launch_context(0, -1));
-        });
-        button.connect('button-press-event', (_actor, event) => {
-            if (event.get_button() !== Clutter.BUTTON_SECONDARY)
-                return Clutter.EVENT_PROPAGATE;
-            this._openAppContextMenu(button, appInfo, event);
-            return Clutter.EVENT_STOP;
-        });
+        button._zorinActivate = activate;
+        button.connect('clicked', activate);
         return button;
     }
 
@@ -1143,16 +1288,9 @@ export class ApplicationsMenuManager {
         this._actor.set_size(width, height);
         this._updateColumnWidths(width / scale);
         let x = monitor.x + this._settings.get_int('menu-left-margin') * scale;
-        if (this._settings.get_boolean('center-taskbar') &&
-            this._settings.get_boolean('center-launcher')) {
-            const launcher = this._panel.get_children()
-                .find(child => child.has_style_class_name('zorin-show-apps'));
-            if (launcher?.get_stage()) {
-                const [launcherX] = launcher.get_transformed_position();
-                x = Math.max(monitor.x, Math.min(
-                    launcherX, monitor.x + monitor.width - width));
-            }
-        }
+        if (!vertical && this._settings.get_boolean('center-taskbar') &&
+            this._settings.get_boolean('center-launcher'))
+            x = Math.round(monitor.x + (monitor.width - width) / 2);
         let y = this._panel.y - height - gap;
         if (position === 'top')
             y = this._panel.y + this._panel.height + gap;
@@ -1163,6 +1301,12 @@ export class ApplicationsMenuManager {
             x = this._panel.x - width - gap;
             y = monitor.y + 12 * scale;
         }
+        x = Math.max(
+            monitor.x + 12 * scale,
+            Math.min(x, monitor.x + monitor.width - width - 12 * scale));
+        y = Math.max(
+            monitor.y + 12 * scale,
+            Math.min(y, monitor.y + monitor.height - height - 12 * scale));
         this._actor.set_position(x, y);
         this._overlay.set_position(0, 0);
         this._overlay.set_size(global.stage.width, global.stage.height);
@@ -1186,7 +1330,13 @@ export class ApplicationsMenuManager {
         this._appColumn.style =
             `min-width: ${appWidth}px; max-width: ${appWidth}px;`;
         this._appColumnWidth = appWidth;
-        for (const child of this._appList?.get_children() ?? [])
-            this._styleRow(child);
+        for (const child of [
+            ...(this._appList?.get_children() ?? []),
+            ...(this._searchAppList?.get_children() ?? []),
+            ...(this._searchFileList?.get_children() ?? []),
+        ]) {
+            if (child instanceof St.Button)
+                this._styleRow(child);
+        }
     }
 }

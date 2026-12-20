@@ -11,28 +11,70 @@ import {TaskbarManager} from '../taskbar.js';
 import {WindowPreviewManager} from '../windowPreview.js';
 import {applyStylePreset, STYLE_PRESETS} from '../stylePresets.js';
 import {StatusAreaManager} from '../statusArea.js';
+import {ShowDesktopButton} from '../panelExtras.js';
 import {getBoxVertical} from '../compat.js';
 import {getPalette} from '../appearance.js';
+import {getLauncherIcon} from '../launcherIcons.js';
+import {scanFiles} from '../fileSearch.js';
 
 function assert(condition, message) {
     if (!condition)
         throw new Error(message);
 }
 
+function wait() {
+    return new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => {
+        resolve();
+        return GLib.SOURCE_REMOVE;
+    }));
+}
+
 export async function run(panel, featuresOnly = false) {
     const settings = panel._settings;
+    const scanRoot = GLib.dir_make_tmp('zorin-file-search-XXXXXX');
+    try {
+        for (const path of ['Docs/Informe Café.txt', '.private/informe cafe.txt', 'other.txt']) {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(`${scanRoot}/${path}`), 0o700);
+            const file = Gio.File.new_for_path(`${scanRoot}/${path}`);
+            file.replace_contents('x', null, false, Gio.FileCreateFlags.NONE, null);
+        }
+        const found = await scanFiles('informe cafe', null,
+            {root: Gio.File.new_for_path(scanRoot)});
+        assert(found.length === 1 && found[0].file.get_basename() === 'Informe Café.txt',
+            'Unindexed file search did not find nested files or skip hidden folders');
+    } finally {
+        GLib.spawn_command_line_sync(`rm -rf ${GLib.shell_quote(scanRoot)}`);
+    }
+    const missing = getLauncherIcon('missing-distribution-icon', true);
+    assert(missing.get_names().includes('view-app-grid-symbolic'),
+        'A missing launcher icon does not include a drawable fallback');
+    for (const [name, file] of [
+        ['ubuntu', 'ubuntu-logo.svg'], ['debian', 'debian-logo.png'],
+    ]) {
+        if (GLib.get_system_data_dirs().some(dir =>
+            Gio.File.new_for_path(`${dir}/pixmaps/${file}`).query_exists(null))) {
+            assert(getLauncherIcon(`distributor-logo-${name}`) instanceof Gio.FileIcon,
+                `The ${name} logo on disk was ignored`);
+        }
+    }
     const originalOrientation = getBoxVertical(Main.panel._rightBox);
     new StatusAreaManager(panel._statusContainer, panel._panel, settings).disable();
     assert(getBoxVertical(Main.panel._rightBox) === originalOrientation,
         'Disabling a status area before enable changed the stock panel');
-    const keys = ['group-windows', 'show-window-titles', 'current-monitor-only'];
+    const keys = ['group-windows', 'show-window-titles', 'current-monitor-only',
+        'task-horizontal-padding', 'show-window-previews', 'show-badges'];
     const original = keys.map(key => settings.get_value(key));
     const container = new St.BoxLayout();
+    Main.layoutManager.uiGroup.add_child(container);
     const tasks = new TaskbarManager(container, container, settings, 0);
     try {
+        tasks._createOverflow();
         settings.set_boolean('group-windows', false);
         settings.set_boolean('show-window-titles', true);
         settings.set_boolean('current-monitor-only', true);
+        settings.set_int('task-horizontal-padding', 16);
+        settings.set_boolean('show-window-previews', false);
+        settings.set_boolean('show-badges', true);
         const makeWindow = monitor => ({
             focused: false,
             title: 'Window',
@@ -71,17 +113,48 @@ export async function run(panel, featuresOnly = false) {
             'Focus must update the existing task');
         assert(initial[0]._zorinIndicators.get_first_child().has_style_class_name('active'),
             'Focus did not update the window indicator');
+        const [, focusedWidth] = initial[0].get_preferred_width(-1);
+        for (const hover of [true, false]) {
+            initial[0].hover = hover;
+            const [, width] = initial[0].get_preferred_width(-1);
+            assert(width === focusedWidth, 'Hover changed the width of the focused favorite');
+        }
         first.title = 'Renamed window';
         tasks._refresh();
         assert(container.get_children()[0] !== initial[0] &&
             container.get_children()[1] === initial[1],
         'A title change rebuilt unaffected tasks');
         const beforeBadge = container.get_children();
-        tasks._launcherEntries.set(other.get_id(), {countVisible: true, count: 2});
+        tasks._launcherEntries.set(other.get_id(), {
+        countVisible: true, count: 2, progressVisible: true, progress: 0.5,
+        });
         tasks._refresh();
         assert(container.get_children()[0] === beforeBadge[0] &&
-            container.get_children()[1] !== beforeBadge[1],
-        'A badge change rebuilt unaffected tasks');
+        container.get_children()[1] === beforeBadge[1],
+        'Badge or progress rebuilt an existing task');
+        const overlay = beforeBadge[1]._zorinBadge;
+        assert(overlay.badge.visible && overlay.badge.text === '2' &&
+        overlay.track.visible && overlay.fill.width === Math.round(overlay.iconSize / 2),
+        'Badge or progress did not update in place');
+        const currentPosition = settings.get_value('panel-position');
+        settings.set_string('panel-position', 'bottom');
+        tasks.setAvailableSize(1);
+        tasks._syncOverflow();
+        assert(tasks._overflowButton.visible &&
+            container.get_children().filter(actor => actor !== tasks._overflowButton).length === 0 &&
+            tasks._overflowRows.flatMap(row => row.get_children())
+                .every((button, i) => button === beforeBadge[i]),
+        'Overflow must move the existing tasks into the popup in order');
+        tasks._overflowButton.emit('clicked', 1);
+        assert(tasks._overflowMenu.isOpen && beforeBadge[1].mapped,
+            'An overflow task was not visible after opening the popup');
+        await wait();
+        tasks.setAvailableSize(2048);
+        tasks._syncOverflow();
+        assert(!tasks._overflowButton.visible && !tasks._overflowMenu.isOpen &&
+            beforeBadge.slice(0, 2).every(button => button.get_parent() === container),
+        'Available space did not restore the existing overflow tasks');
+        settings.set_value('panel-position', currentPosition);
 
         const previews = new WindowPreviewManager(container, settings, 0);
         assert(previews._getWindows(app).length === 1 &&
@@ -106,6 +179,8 @@ export async function run(panel, featuresOnly = false) {
     const menu = panel._applicationsMenu;
     const appSystem = menu._appSystem;
     const category = menu._selectedCategory;
+    const quickAnswers = settings.get_value('menu-quick-answers');
+    const launchUri = Gio.AppInfo.launch_default_for_uri;
     let reads = 0;
     try {
         menu._appSystem = {
@@ -126,22 +201,120 @@ export async function run(panel, featuresOnly = false) {
         appSystem.emit('installed-changed');
         assert(reads === 2 && menu._appList.get_first_child() !== rows[0],
             'Installing applications did not invalidate the menu cache');
+
+        let launched = null;
+        const searchApp = (name, description = '') => ({
+            get_name: () => name,
+            get_id: () => name,
+            get_description: () => description,
+            get_icon: () => Gio.ThemedIcon.new('utilities-terminal-symbolic'),
+            launch: () => (launched = name),
+        });
+        menu.open();
+        menu._installedApps = [
+            searchApp('Editor', 'Resume documents'), searchApp('PDF Résumé'),
+            searchApp('Résumé Writer'), searchApp('Résumé'), searchApp('Terminal'),
+        ];
+        menu._search.set_text('RESUME');
+        const results = menu._searchAppList.get_children();
+        assert(menu._searchAppColumn.mapped &&
+            results.map(button => button.accessible_name).join('|') ===
+            'Résumé|Résumé Writer|PDF Résumé|Editor',
+        'Search did not display ranked application results');
+        assert(!menu._actor.get_children().some(actor =>
+            actor.has_style_class_name('zorin-system-search')),
+        'The menu still creates the unused Shell search view');
+        results[0].emit('clicked', 1);
+        assert(launched === 'Résumé' && !menu._isOpen && menu._search.get_text() === '',
+            'Activating a search result did not close and clear the menu');
+        menu.open();
+        menu._search.set_text('test report');
+        menu._showFileResults(['trash:///', 'file:///tmp/test%20report.pdf']);
+        assert(menu._firstSearchResult()?.accessible_name === 'test report.pdf' &&
+            menu._searchFileList.get_children().filter(child => child instanceof St.Button).length === 1,
+        'A local file must be a selectable result when no app matches');
+        const openedUris = [];
+        Gio.AppInfo.launch_default_for_uri = uri => openedUris.push(uri);
+        menu._firstSearchResult().emit('clicked', 1);
+        assert(menu._searchFileList.get_n_children() === 0 && menu._fileSearchId === 0,
+            'Closing the menu did not clear file results and cancel the pending search');
+        assert(!menu._isOpen && openedUris[0] === 'file:///tmp/test%20report.pdf',
+            'Clicking a file did not pass its URI to the default app');
+
+        settings.set_boolean('menu-quick-answers', false);
+        menu.open();
+        menu._search.set_text('www: café & té');
+        assert(menu._quickRow.mapped && !menu._searchAppColumn.visible && menu._fileSearchId === 0,
+            'A Google query did not show the web action instead of local results');
+        menu._quickRow.emit('clicked', 1);
+        await wait();
+        assert(!menu._isOpen && openedUris.length === 2 &&
+            openedUris[1] === 'https://www.google.com/search?q=caf%C3%A9%20%26%20t%C3%A9',
+        'Clicking the Google action did not open the encoded search in the default browser');
     } finally {
+        if (menu._isOpen)
+            menu.close();
+        Gio.AppInfo.launch_default_for_uri = launchUri;
+        settings.set_value('menu-quick-answers', quickAnswers);
         menu._appSystem = appSystem;
+        menu._installedApps = null;
+        menu._categoryCache.clear();
         menu._selectedCategory = category;
         menu._renderedApps = null;
         menu._refreshApplications();
     }
 
+    const desktop = new ShowDesktopButton(new St.BoxLayout(), settings);
+    const makeDesktopWindow = (initiallyMinimized = false) => {
+        const signals = new Map();
+        let id = 0;
+        const emit = name => {
+            for (const [signal, callback] of signals.values()) {
+                if (signal === name)
+                    callback();
+            }
+        };
+        return {
+            minimized: initiallyMinimized,
+            can_minimize: () => true,
+            get_window_type: () => Meta.WindowType.NORMAL,
+            is_skip_taskbar: () => false,
+            connect(name, callback) {
+                signals.set(++id, [name, callback]);
+                return id;
+            },
+            disconnect: signalId => signals.delete(signalId),
+            minimize() { this.minimized = true; emit('notify::minimized'); },
+            unminimize() { this.minimized = false; emit('notify::minimized'); },
+            close: () => emit('unmanaged'),
+        };
+    };
+    try {
+        const workspace = {};
+        const otherWorkspace = {};
+        const owned = makeDesktopWindow();
+        const manuallyMinimized = makeDesktopWindow(true);
+        const reopened = makeDesktopWindow();
+        const closed = makeDesktopWindow();
+        const other = makeDesktopWindow();
+        desktop._toggleWorkspace(workspace, [owned, manuallyMinimized, reopened, closed]);
+        assert(owned.minimized && reopened.minimized && closed.minimized, 'Desktop did not hide open windows');
+        reopened.unminimize();
+        reopened.minimize();
+        closed.close();
+        desktop._toggleWorkspace(otherWorkspace, [other]);
+        desktop._toggleWorkspace(workspace, [owned, manuallyMinimized, reopened]);
+        assert(!owned.minimized && manuallyMinimized.minimized && reopened.minimized && other.minimized,
+            'Desktop restored windows it did not own or from another workspace');
+    } finally {
+        const parent = desktop._button.get_parent();
+        desktop.destroy();
+        parent.destroy();
+    }
+
     const position = settings.get_string('panel-position');
     const indicator = new PanelMenu.Button(0, 'Panel test indicator');
     indicator.add_child(new St.Icon({icon_name: 'utilities-terminal-symbolic'}));
-    const wait = () => new Promise(resolve => {
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => {
-            resolve();
-            return GLib.SOURCE_REMOVE;
-        });
-    });
     const themeSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
     const savedAppearance = settings.get_value('appearance-mode');
     const savedScheme = themeSettings.get_value('color-scheme');
@@ -166,7 +339,8 @@ export async function run(panel, featuresOnly = false) {
     }
 
     const floatingKeys = ['panel-floating', 'panel-margin', 'panel-position',
-        'show-secondary-monitors', 'show-workspace-indicator'];
+        'show-secondary-monitors', 'show-workspace-indicator', 'show-desktop-button',
+        'status-spacing'];
     const savedFloating = floatingKeys.map(key => settings.get_value(key));
     const getPanelWindows = panel._getPanelWindows;
     try {
@@ -175,23 +349,77 @@ export async function run(panel, featuresOnly = false) {
         settings.set_boolean('panel-floating', true);
         settings.set_boolean('show-secondary-monitors', true);
         settings.set_boolean('show-workspace-indicator', true);
+        settings.set_boolean('show-desktop-button', true);
+        settings.set_int('status-spacing', 10);
         panel._getPanelWindows = () => [];
         panel._checkWindows();
         await wait();
         const primary = Main.layoutManager.primaryMonitor;
         const secondary = panel._secondaryPanels[0];
-        assert(panel._workspaceIndicator._button.get_parent() === panel._statusContainer,
-            'Workspace indicator is not grouped with the right-hand controls');
-        const [workspaceX] = panel._workspaceIndicator._button.get_transformed_position();
+        const statusGroup = panel._statusArea._statusGroup;
+        const clock = panel._statusArea._clockContainer;
+        assert(statusGroup.contains(Main.panel._rightBox) && statusGroup.contains(clock) &&
+            statusGroup.get_theme_node().get_background_color().alpha > 0,
+        'Clock and system icons do not share a tinted background');
+        const idleTint = statusGroup.get_theme_node().get_background_color().alpha;
+        const previousFocus = global.stage.get_key_focus();
+        try {
+            Main.panel.statusArea.dateMenu.grab_key_focus();
+            await wait();
+            assert(statusGroup.get_theme_node().get_background_color().alpha > idleTint,
+                'Focusing the clock did not highlight the entire status group');
+        } finally {
+            global.stage.set_key_focus(previousFocus);
+        }
+        const tray = panel._statusArea._trayButton;
+        const trayIcon = tray.get_child();
+        const quickSettings = Main.panel.statusArea.quickSettings;
+        const firstVisibleIcon = actor => {
+            if (!actor.mapped)
+                return null;
+            if (actor instanceof St.Icon)
+                return actor;
+            for (const child of actor.get_children()) {
+                const icon = firstVisibleIcon(child);
+                if (icon)
+                    return icon;
+            }
+            return null;
+        };
+        const firstIcon = firstVisibleIcon(quickSettings);
+        assert(firstIcon, 'Quick Settings has no visible status icon');
+        const [firstIconX] = firstIcon.get_transformed_position();
+        const [trayIconX] = trayIcon.get_transformed_position();
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const iconGap = (firstIconX - trayIconX - trayIcon.get_transformed_size()[0]) / scale;
+        assert(iconGap >= 0 && iconGap <= 22,
+            `Spacing between the tray arrow and first system icon: ${iconGap}px (expected 0–22px)`);
+        const trayMenu = panel._statusArea._trayMenu;
+        const workspace = panel._statusArea._workspaceIndicator._button;
+        assert(statusGroup.contains(tray) && !workspace.mapped,
+            'Workspace indicator is not hidden in the system tray');
+        tray.emit('clicked', 1);
+        assert(trayMenu.isOpen && workspace.mapped && panel._statusArea.hasOpenMenu(),
+            'Opening the system tray did not reveal the workspace tile');
+        tray.emit('clicked', 1);
+        assert(!trayMenu.isOpen && !workspace.mapped, 'The system tray did not close');
+        const [trayX] = tray.get_transformed_position();
         const [viewportX] = panel._taskViewport.get_transformed_position();
-        assert(workspaceX >= viewportX + panel._taskViewport.width,
-            'Workspace indicator is not to the right of the taskbar');
+        assert(trayX >= viewportX + panel._taskViewport.width,
+            'System tray is not to the right of the taskbar');
+        const [statusX] = statusGroup.get_transformed_position();
+        const desktop = panel._showDesktop._button;
+        const [desktopX] = desktop.get_transformed_position();
+        const [panelX] = panel._panel.get_transformed_position();
+        assert(desktopX >= statusX + statusGroup.width - 1 &&
+            Math.abs(desktopX + desktop.width - (panelX + panel._panel.width)) <= 1,
+        'Status and desktop controls are not in order at the panel edge');
         assert(panel._panel.y + panel._panel.height < primary.y + primary.height,
             'Primary panel did not float');
         if (secondary) {
             assert(secondary.launcher.mapped, 'Secondary launcher is not visible');
             const task = secondary.taskbar._container.get_first_child();
-            if (task) {
+            if (task?._zorinApp) {
                 const taskIcon = task.get_child().get_first_child()
                     .get_first_child().get_first_child();
                 const [, launcherY] = secondary.launcher._zorinIcon.get_transformed_position();
@@ -209,6 +437,42 @@ export async function run(panel, featuresOnly = false) {
             'Secondary launcher did not open the menu on its monitor');
             panel._applicationsMenu.close();
             panel._applicationsMenu._panel = panel._panel;
+
+            const mirror = secondary.mirror;
+            const mirrorClone = mirror.get_child();
+            const secondaryDesktop = secondary.showDesktop._button;
+            const [mirrorX, mirrorY] = mirrorClone.get_transformed_position();
+            const [secondaryDesktopX] = secondaryDesktop.get_transformed_position();
+            assert(mirror.mapped && mirrorClone.width === panel._statusContainer.width &&
+                mirrorX >= secondary.monitor.x &&
+                secondaryDesktopX >= mirrorX + mirrorClone.width - 1 &&
+                Math.abs(secondaryDesktopX + secondaryDesktop.width -
+                    (secondary.panel.x + secondary.panel.width)) <= 1,
+            'Secondary panel does not show the status icons and desktop button at its edge');
+            const [statusContainerX, statusContainerY] =
+                panel._statusContainer.get_transformed_position();
+            const dateMenu = Main.panel.statusArea.dateMenu;
+            const [dateX, dateY] = dateMenu.container.get_transformed_position();
+            const dateCenterX = mirrorX + dateX - statusContainerX + dateMenu.container.width / 2;
+            assert(panel._statusArea.activateAt(mirrorClone, dateCenterX,
+                mirrorY + dateY - statusContainerY + dateMenu.container.height / 2,
+                secondary.panel) && dateMenu.menu.isOpen,
+            'Clicking the mirrored clock did not open the calendar');
+            await wait();
+            const [calendarX] = dateMenu.menu.box.get_transformed_position();
+            const calendarWidth = dateMenu.menu.box.get_transformed_size()[0];
+            assert(calendarX >= secondary.monitor.x &&
+                calendarX + calendarWidth <= secondary.monitor.x + secondary.monitor.width,
+            'The mirrored calendar did not open on the secondary monitor');
+            dateMenu.menu.close(0);
+            await wait();
+            dateMenu.menu.open(0);
+            await wait();
+            const [primaryCalendarX] = dateMenu.menu.box.get_transformed_position();
+            assert(primaryCalendarX >= primary.x &&
+                primaryCalendarX < primary.x + primary.width,
+            'The calendar stayed on the secondary monitor after opening from the primary panel');
+            dateMenu.menu.close(0);
         }
         const maximized = monitor => ({
             get_monitor: () => monitor.index,
@@ -262,6 +526,13 @@ export async function run(panel, featuresOnly = false) {
     const layoutKeys = [...Object.keys(layout), 'panel-position'];
     const savedLayout = layoutKeys.map(key => settings.get_value(key));
     const favorites = panel._taskbar._favorites;
+    const assertMenuCentered = preset => {
+        const actor = menu._actor;
+        const monitor = Main.layoutManager.primaryMonitor;
+        assert(menu._isOpen && Math.abs(actor.x + actor.width / 2 -
+            (monitor.x + monitor.width / 2)) <= 1,
+        `${preset} did not center the open applications menu on its monitor`);
+    };
     try {
         panel._taskbar._favorites = {getFavorites: () => [0, 1, 2].map(index => ({
             get_id: () => `panel-layout-${index}.desktop`,
@@ -271,14 +542,27 @@ export async function run(panel, featuresOnly = false) {
                 icon_name: 'utilities-terminal-symbolic', icon_size: size,
             }),
         }))};
+        settings.set_string('panel-position', 'bottom');
+        applyStylePreset(settings, STYLE_PRESETS.Zorin);
+        panel._launcher.emit('clicked', 1);
+        assert(menu._isOpen && menu._actor.x < Main.layoutManager.primaryMonitor.x +
+            (Main.layoutManager.primaryMonitor.width - menu._actor.width) / 2,
+        'The Zorin preset did not keep the applications menu at the left edge');
         applyStylePreset(settings, STYLE_PRESETS['Windows 11']);
         await wait();
+        assertMenuCentered('Applying Windows 11');
+        menu.close();
+        panel._launcher.emit('clicked', 1);
+        assertMenuCentered('Opening the Windows 11 menu');
+        menu.close();
+
         applyStylePreset(settings, layout);
         for (const edge of ['bottom', 'left', 'top', 'right', 'bottom']) {
             settings.set_string('panel-position', edge);
             await wait();
             await wait();
-            for (const actor of [panel._launcher, ...panel._taskContainer.get_children(),
+            for (const actor of [panel._launcher,
+                ...panel._taskContainer.get_children().filter(child => child.visible),
                 Main.panel.statusArea.dateMenu, Main.panel.statusArea.quickSettings]) {
                 const [x, y] = actor.get_transformed_position();
                 const [width, height] = actor.get_transformed_size();
@@ -289,7 +573,7 @@ export async function run(panel, featuresOnly = false) {
             }
             if (['left', 'right'].includes(edge))
                 continue;
-            const buttons = panel._taskContainer.get_children();
+            const buttons = panel._taskContainer.get_children().filter(child => child._zorinApp);
             const launcherIcon = panel._launcher._zorinIcon;
             const taskIcon = buttons[0].get_child().get_first_child()
                 .get_first_child().get_first_child();
@@ -326,9 +610,49 @@ export async function run(panel, featuresOnly = false) {
                 settings.get_int('panel-spacing') *
                     St.ThemeContext.get_for_stage(global.stage).scale_factor + 3,
             'macOS launcher is separated from the centered icons');
+            panel._launcher.emit('clicked', 1);
+            assertMenuCentered('macOS');
+            menu.close();
         }
+        let activated = null;
+        const crowded = Array.from({length: 80}, (_, index) => ({
+            get_id: () => `panel-overflow-${index}.desktop`,
+            get_name: () => `Overflow ${index}`,
+            get_windows: () => [],
+            activate: () => (activated = index),
+            create_icon_texture: size => new St.Icon({
+                icon_name: 'utilities-terminal-symbolic', icon_size: size,
+            }),
+        }));
+        panel._taskbar._favorites = {getFavorites: () => crowded};
+        panel._taskbar._refresh();
+        await wait();
+        const toggle = panel._taskbar._overflowButton;
+        const hidden = panel._taskbar._overflowRows.flatMap(row => row.get_children());
+        const inline = panel._taskContainer.get_children().filter(button => button._zorinApp);
+        assert(toggle.mapped && inline.length > 0 && hidden.length > 0 &&
+            [...inline, ...hidden].every((button, index) => button._zorinApp === crowded[index]) &&
+            inline.length + hidden.length === crowded.length,
+        'A full taskbar did not preserve the complete app order across the overflow boundary');
+        const [toggleX] = toggle.get_transformed_position();
+        const [statusX] = panel._statusContainer.get_transformed_position();
+        assert(toggleX + toggle.width <= statusX + 1,
+            'The overflow button overlaps the system controls');
+        toggle.emit('clicked', 1);
+        await wait();
+        const [x, y] = hidden[0].get_transformed_position();
+        const [width, height] = hidden[0].get_transformed_size();
+        global.testPointer.notify_absolute_motion(0, x + width / 2, y + height / 2);
+        global.testPointer.notify_button(0, 1, Clutter.ButtonState.PRESSED);
+        global.testPointer.notify_button(0, 1, Clutter.ButtonState.RELEASED);
+        await wait();
+        assert(activated === inline.length && !panel._taskbar._overflowMenu.isOpen,
+            'Clicking an overflow icon did not activate its app and close the popup');
     } finally {
+        if (menu._isOpen)
+            menu.close();
         panel._taskbar._favorites = favorites;
+        panel._taskbar._refresh();
         layoutKeys.forEach((key, i) => settings.set_value(key, savedLayout[i]));
     }
     await wait();
@@ -369,6 +693,16 @@ export async function run(panel, featuresOnly = false) {
         panelItems[0].activate(null);
         assert(edits === 1, 'Edit panel did not open preferences');
         await wait();
+        const keyboard = (Clutter.get_default_backend?.() ??
+            global.stage.get_context().get_backend()).get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        panel._launcher.grab_key_focus();
+        keyboard.notify_keyval(0, Clutter.KEY_Shift_L, Clutter.KeyState.PRESSED);
+        keyboard.notify_keyval(0, Clutter.KEY_F10, Clutter.KeyState.PRESSED);
+        keyboard.notify_keyval(0, Clutter.KEY_F10, Clutter.KeyState.RELEASED);
+        keyboard.notify_keyval(0, Clutter.KEY_Shift_L, Clutter.KeyState.RELEASED);
+        await wait();
+        assert(panel._panelMenu?.menu.isOpen, 'Shift+F10 did not open the launcher context menu');
         panel._openPanelMenu(panel._launcher, panel._panel);
         panel._panelMenu.menu._getMenuItems()[1].activate(null);
         assert(menu._isOpen && menu._selectedCategory[1] === null,

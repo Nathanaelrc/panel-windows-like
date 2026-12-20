@@ -2,24 +2,30 @@ import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {boxLayoutProps} from './compat.js';
 
 export class ShowDesktopButton {
-    constructor(parent, settings) {
-        this._parent = parent;
+    constructor(parent, settings, controller = null) {
         this._settings = settings;
-        this._hidden = [];
+        this._controller = controller;
+        this._hidden = new WeakMap();
+        this._windowSignals = new Map();
         this._signalId = 0;
         this._button = new St.Button({
             style_class: 'zorin-show-desktop',
             can_focus: true,
             reactive: true,
             accessible_name: _('Show desktop'),
-            y_expand: true,
+            x_expand: false,
+            y_expand: false,
+            child: new St.Icon({
+                icon_name: 'user-desktop-symbolic',
+                icon_size: 14,
+            }),
             visible: settings.get_boolean('show-desktop-button'),
         });
-        this._button.connect('clicked', () => this._toggle());
+        this._button.connect('clicked', () => (this._controller ?? this)._toggle());
         parent.add_child(this._button);
         this._signalId = settings.connect('changed::show-desktop-button', () => {
             this._button.visible = settings.get_boolean('show-desktop-button');
@@ -33,54 +39,109 @@ export class ShowDesktopButton {
         }
         this._button?.destroy();
         this._button = null;
-        this._hidden = [];
+        for (const window of this._windowSignals.keys())
+            this._forgetWindow(window);
+        this._hidden = new WeakMap();
     }
 
     _toggle() {
-        const restorable = this._hidden.filter(window => window.minimized);
+        const workspace = global.workspace_manager.get_active_workspace();
+        const windows = global.get_window_actors()
+            .map(actor => actor.meta_window)
+            .filter(window => window?.located_on_workspace(workspace));
+        this._toggleWorkspace(workspace, windows);
+    }
+
+    _toggleWorkspace(workspace, windows) {
+        const hidden = this._hidden.get(workspace);
+        const restorable = windows.filter(window => hidden?.has(window) && window.minimized);
+        for (const window of hidden ?? [])
+            this._forgetWindow(window);
+        this._hidden.delete(workspace);
         if (restorable.length > 0) {
             for (const window of restorable)
                 window.unminimize();
-            this._hidden = [];
             return;
         }
 
-        const windows = global.get_window_actors()
-            .map(actor => actor.meta_window)
-            .filter(window => window.get_window_type() === Meta.WindowType.NORMAL &&
-                !window.minimized && !window.is_skip_taskbar());
-        this._hidden = windows;
-        for (const window of windows)
+        const toMinimize = windows.filter(window =>
+            window.get_window_type() === Meta.WindowType.NORMAL &&
+            !window.minimized && !window.is_skip_taskbar() && window.can_minimize());
+        const minimizedHere = new Set();
+        this._hidden.set(workspace, minimizedHere);
+        for (const window of toMinimize) {
+            this._forgetWindow(window);
             window.minimize();
+            if (!window.minimized)
+                continue;
+            minimizedHere.add(window);
+            this._windowSignals.set(window, {
+                windows: minimizedHere,
+                ids: [
+                    window.connect('notify::minimized', () => {
+                        if (!window.minimized)
+                            this._forgetWindow(window);
+                    }),
+                    window.connect('unmanaged', () => this._forgetWindow(window)),
+                ],
+            });
+        }
+    }
+
+    _forgetWindow(window) {
+        const state = this._windowSignals.get(window);
+        if (!state)
+            return;
+        this._windowSignals.delete(window);
+        state.windows.delete(window);
+        for (const id of state.ids)
+            window.disconnect(id);
     }
 }
 
 export class WorkspaceIndicator {
-    constructor(parent, settings) {
-        this._settings = settings;
+    constructor(parent, settings, onActivate) {
         this._ids = [];
-        this._label = new St.Label({y_align: Clutter.ActorAlign.CENTER});
+        const content = new St.BoxLayout({
+            ...boxLayoutProps(true),
+            style_class: 'zorin-tray-tile-content',
+        });
+        content.add_child(new St.Icon({
+            icon_name: 'focus-windows-symbolic',
+            icon_size: 20,
+        }));
+        this._label = new St.Label({x_align: Clutter.ActorAlign.CENTER});
+        content.add_child(this._label);
         this._button = new St.Button({
-            style_class: 'zorin-workspace-indicator',
+            style_class: 'zorin-tray-tile zorin-workspace-indicator',
             can_focus: true,
             reactive: true,
             accessible_name: _('Workspaces'),
-            child: this._label,
+            child: content,
             visible: settings.get_boolean('show-workspace-indicator'),
         });
-        this._button.connect('clicked', () => Main.overview.toggle());
+        this._button.connect('clicked', onActivate);
         this._button.connect('scroll-event', (_actor, event) => {
             const direction = event.get_scroll_direction();
-            const manager = global.workspace_manager;
-            const active = manager.get_active_workspace_index();
-            let index = active;
             if (direction === Clutter.ScrollDirection.UP)
-                index = Math.max(active - 1, 0);
+                this._switchWorkspace(-1);
             else if (direction === Clutter.ScrollDirection.DOWN)
-                index = Math.min(active + 1, manager.n_workspaces - 1);
+                this._switchWorkspace(1);
             else
                 return Clutter.EVENT_PROPAGATE;
-            manager.get_workspace_by_index(index)?.activate(global.get_current_time());
+            return Clutter.EVENT_STOP;
+        });
+        this._button.connect('key-press-event', (_actor, event) => {
+            switch (event.get_key_symbol()) {
+            case Clutter.KEY_Page_Up:
+                this._switchWorkspace(-1);
+                break;
+            case Clutter.KEY_Page_Down:
+                this._switchWorkspace(1);
+                break;
+            default:
+                return Clutter.EVENT_PROPAGATE;
+            }
             return Clutter.EVENT_STOP;
         });
         parent.add_child(this._button);
@@ -109,5 +170,14 @@ export class WorkspaceIndicator {
         const manager = global.workspace_manager;
         this._label.text =
             `${manager.get_active_workspace_index() + 1}/${manager.n_workspaces}`;
+        this._button.accessible_name = `${_('Workspaces')}: ${this._label.text}`;
+    }
+
+    _switchWorkspace(step) {
+        const manager = global.workspace_manager;
+        const active = manager.get_active_workspace_index();
+        const target = Math.min(Math.max(active + step, 0), manager.n_workspaces - 1);
+        if (target !== active)
+            manager.get_workspace_by_index(target)?.activate(global.get_current_time());
     }
 }
