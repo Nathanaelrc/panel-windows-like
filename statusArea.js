@@ -872,64 +872,60 @@ export class StatusAreaManager {
                         'bluetooth-active-symbolic',
                     ];
                     const roles = ['network', 'volume', 'battery', 'bluetooth'];
-                    for (let i = 0; i < 4; i += 2) {
-                        const row = new St.BoxLayout({
-                            style_class: 'zorin-compact-system-row',
-                            x_align: Clutter.ActorAlign.CENTER,
-                        });
-                        for (let slot = i; slot < i + 2; slot++) {
-                            const role = roles[slot];
-                            const source = byRole(role);
-                            if (role === 'network') {
-                                const network = new St.Icon({
-                                    icon_name: 'network-offline-symbolic',
+                    for (const role of roles) {
+                        const source = byRole(role);
+                        if (role === 'network') {
+                            const network = new St.Icon({
+                                icon_name: 'network-offline-symbolic',
+                                icon_size: 16,
+                                x_align: Clutter.ActorAlign.CENTER,
+                                y_align: Clutter.ActorAlign.CENTER,
+                            });
+                            state.replacement.add_child(network);
+                            this._watchCompactNetwork(network, state);
+                        } else if (role === 'bluetooth') {
+                            const bluetooth = new St.Icon({
+                                icon_name: 'bluetooth-disabled-symbolic',
+                                icon_size: 16,
+                                x_align: Clutter.ActorAlign.CENTER,
+                                y_align: Clutter.ActorAlign.CENTER,
+                            });
+                            state.replacement.add_child(bluetooth);
+                            this._watchCompactBluetooth(bluetooth, state);
+                        } else if (role === 'battery') {
+                            const battery = new St.BoxLayout({
+                                ...boxLayoutProps(true),
+                                style_class: 'zorin-battery-indicator',
+                                x_align: Clutter.ActorAlign.CENTER,
+                                y_align: Clutter.ActorAlign.CENTER,
+                            });
+                            const icon = new St.Icon({
+                                icon_name: source
+                                    ? source.icon_name || 'battery-full-symbolic'
+                                    : 'battery-full-symbolic',
+                                icon_size: 16,
+                                x_align: Clutter.ActorAlign.CENTER,
+                            });
+                            if (source?.gicon)
+                                icon.gicon = source.gicon;
+                            const label = new St.Label({
+                                style_class: 'zorin-battery-label',
+                                text: '',
+                                x_align: Clutter.ActorAlign.CENTER,
+                            });
+                            battery.add_child(icon);
+                            battery.add_child(label);
+                            state.replacement.add_child(battery);
+                            this._watchCompactBattery(icon, label, state);
+                        } else {
+                            state.replacement.add_child(source
+                                ? copyIcon(source, 16)
+                                : new St.Icon({
+                                    icon_name: 'audio-volume-high-symbolic',
                                     icon_size: 16,
                                     x_align: Clutter.ActorAlign.CENTER,
-                                });
-                                row.add_child(network);
-                                this._watchCompactNetwork(network, state);
-                            } else if (role === 'bluetooth') {
-                                const bluetooth = new St.Icon({
-                                    icon_name: 'bluetooth-disabled-symbolic',
-                                    icon_size: 16,
-                                    x_align: Clutter.ActorAlign.CENTER,
-                                });
-                                row.add_child(bluetooth);
-                                this._watchCompactBluetooth(bluetooth, state);
-                            } else if (role === 'battery') {
-                                const battery = new St.BoxLayout({
-                                    ...boxLayoutProps(true),
-                                    style_class: 'zorin-battery-indicator',
-                                    x_align: Clutter.ActorAlign.CENTER,
-                                });
-                                const icon = new St.Icon({
-                                    icon_name: source
-                                        ? source.icon_name || fallbackNames[slot]
-                                        : fallbackNames[slot],
-                                    icon_size: 16,
-                                    x_align: Clutter.ActorAlign.CENTER,
-                                });
-                                if (source?.gicon)
-                                    icon.gicon = source.gicon;
-                                const label = new St.Label({
-                                    style_class: 'zorin-battery-label',
-                                    text: '',
-                                    x_align: Clutter.ActorAlign.CENTER,
-                                });
-                                battery.add_child(icon);
-                                battery.add_child(label);
-                                row.add_child(battery);
-                                this._watchCompactBattery(icon, label, state);
-                            } else {
-                                row.add_child(source
-                                    ? copyIcon(source, 16)
-                                    : new St.Icon({
-                                        icon_name: fallbackNames[slot],
-                                        icon_size: 16,
-                                    }));
-                            }
+                                }));
                         }
-                        state.replacement.add_child(row);
                     }
                 }
             }

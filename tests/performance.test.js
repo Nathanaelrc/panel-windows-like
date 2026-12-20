@@ -562,7 +562,7 @@ export async function run(panel, featuresOnly = false) {
             /bluetooth/.test(icon.icon_name ?? '') ||
             /Bluetooth/.test(icon.accessible_name ?? ''));
         assert(quickGrid instanceof St.BoxLayout &&
-            quickRows.length === 2 &&
+            quickRows.length === 4 &&
             quickIcons.length >= 4 &&
             battery?.get_children().length === 2 &&
             network?.accessible_name &&

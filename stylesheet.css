@@ -157,6 +157,15 @@
     spacing: 2px;
 }
 
+.zorin-panel-vertical .zorin-compact-system-grid {
+    spacing: 0;
+}
+
+.zorin-panel-vertical .zorin-compact-system-grid > StIcon,
+.zorin-panel-vertical .zorin-battery-indicator {
+    min-height: 18px;
+}
+
 .zorin-battery-indicator {
     spacing: 1px;
 }
