@@ -157,6 +157,16 @@
     spacing: 2px;
 }
 
+.zorin-battery-indicator {
+    spacing: 1px;
+}
+
+.zorin-battery-label {
+    font-size: 8px;
+    font-weight: bold;
+    text-align: center;
+}
+
 .zorin-panel-vertical .zorin-status-container .panel-button .zorin-compact-system-grid StIcon {
     icon-size: 16px;
 }

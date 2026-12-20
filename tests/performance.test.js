@@ -537,12 +537,21 @@ export async function run(panel, featuresOnly = false) {
         const quickGrid = quickState?.replacement;
         const quickRows = quickGrid instanceof St.BoxLayout
             ? quickGrid.get_children() : [];
-        const quickIcons = quickRows.flatMap(row => row.get_children());
+        const quickActors = [];
+        const collectQuickActors = actor => {
+            quickActors.push(actor);
+            actor.get_children().forEach(collectQuickActors);
+        };
+        quickRows.forEach(collectQuickActors);
+        const quickIcons = quickActors.filter(actor => actor instanceof St.Icon);
+        const battery = quickActors.find(actor =>
+            actor instanceof St.BoxLayout &&
+            actor.has_style_class_name('zorin-battery-indicator'));
         assert(quickGrid instanceof St.BoxLayout &&
             quickRows.length === 2 &&
-            quickIcons.length === 4 &&
-            quickIcons.every(icon => icon instanceof St.Icon),
-        'Side panel quick settings did not keep a stable 2x2 icon grid');
+            quickIcons.length >= 4 &&
+            battery?.get_children().length === 2,
+        'Side panel quick settings did not keep dynamic system icons');
         panel._statusArea._trayButton.emit('clicked', 1);
         await wait();
         const trayMenu = panel._statusArea._trayMenu;

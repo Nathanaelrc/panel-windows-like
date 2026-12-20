@@ -1,4 +1,5 @@
 import St from 'gi://St';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
@@ -581,6 +582,51 @@ export class StatusAreaManager {
         }
     }
 
+    _watchCompactBattery(icon, label, state) {
+        const update = () => {
+            if (!state.batteryProxy)
+                return;
+            const percentageVariant = state.batteryProxy
+                .get_cached_property('Percentage');
+            const stateVariant = state.batteryProxy
+                .get_cached_property('State');
+            const percentage = percentageVariant?.unpack();
+            const batteryState = stateVariant?.unpack();
+            if (!Number.isFinite(percentage))
+                return;
+            const level = Math.min(100, Math.max(0,
+                Math.round(percentage / 10) * 10));
+            const charging = batteryState === 1 || batteryState === 5;
+            icon.gicon = null;
+            icon.icon_name = `battery-level-${level}${charging ? '-charging' : ''}-symbolic`;
+            icon.accessible_name = charging
+                ? `Charging ${Math.round(percentage)} percent`
+                : `${Math.round(percentage)} percent`;
+            label.text = `${Math.round(percentage)}%`;
+        };
+        try {
+            const proxy = Gio.DBusProxy.new_for_bus_sync(
+                Gio.BusType.SYSTEM,
+                Gio.DBusProxyFlags.NONE,
+                null,
+                'org.freedesktop.UPower',
+                '/org/freedesktop/UPower/devices/DisplayDevice',
+                'org.freedesktop.UPower.Device',
+                null);
+            state.batteryProxy = proxy;
+            state.batterySignal = proxy.connect(
+                'g-properties-changed', () => update());
+            state.batteryTimer = GLib.timeout_add_seconds(
+                GLib.PRIORITY_DEFAULT, 15, () => {
+                    update();
+                    return GLib.SOURCE_CONTINUE;
+                });
+            update();
+        } catch (error) {
+            logError(error, 'Zorin Style Panel: battery status unavailable');
+        }
+    }
+
     _syncCompactIndicators() {
         if (!['left', 'right'].includes(this._settings.get_string('panel-position')))
             return;
@@ -693,34 +739,69 @@ export class StatusAreaManager {
                         x_align: Clutter.ActorAlign.CENTER,
                         y_align: Clutter.ActorAlign.CENTER,
                     });
-                    const systemIcons = icons.filter(source => {
-                        const name = source.icon_name ?? '';
-                        return name && ![
-                            'preferences-system-symbolic',
-                            'emblem-system-symbolic',
-                            'settings-symbolic',
-                            'application-x-executable-symbolic',
-                        ].includes(name);
-                    }).slice(0, 4);
-                    const defaults = [
+                    const namesFor = source => [
+                        source.icon_name ?? '',
+                        ...(source.gicon?.get_names?.() ?? []),
+                    ].filter(Boolean).join(' ').toLocaleLowerCase();
+                    const byRole = role => icons.find(source => {
+                        const names = namesFor(source);
+                        if (role === 'network')
+                            return /network|wifi|wireless|wired|vpn/.test(names);
+                        if (role === 'volume')
+                            return /audio-volume|microphone/.test(names);
+                        if (role === 'battery')
+                            return /battery|power/.test(names);
+                        if (role === 'bluetooth')
+                            return /bluetooth/.test(names);
+                        return false;
+                    });
+                    const fallbackNames = [
                         'network-wireless-signal-excellent-symbolic',
                         'audio-volume-high-symbolic',
                         'battery-full-symbolic',
                         'bluetooth-active-symbolic',
                     ];
+                    const roles = ['network', 'volume', 'battery', 'bluetooth'];
                     for (let i = 0; i < 4; i += 2) {
                         const row = new St.BoxLayout({
                             style_class: 'zorin-compact-system-row',
                             x_align: Clutter.ActorAlign.CENTER,
                         });
                         for (let slot = i; slot < i + 2; slot++) {
-                            const source = systemIcons[slot];
-                            row.add_child(source
-                                ? copyIcon(source, 16)
-                                : new St.Icon({
-                                    icon_name: defaults[slot],
+                            const role = roles[slot];
+                            const source = byRole(role);
+                            if (role === 'battery') {
+                                const battery = new St.BoxLayout({
+                                    ...boxLayoutProps(true),
+                                    style_class: 'zorin-battery-indicator',
+                                    x_align: Clutter.ActorAlign.CENTER,
+                                });
+                                const icon = new St.Icon({
+                                    icon_name: source
+                                        ? source.icon_name || fallbackNames[slot]
+                                        : fallbackNames[slot],
                                     icon_size: 16,
-                                }));
+                                    x_align: Clutter.ActorAlign.CENTER,
+                                });
+                                if (source?.gicon)
+                                    icon.gicon = source.gicon;
+                                const label = new St.Label({
+                                    style_class: 'zorin-battery-label',
+                                    text: '',
+                                    x_align: Clutter.ActorAlign.CENTER,
+                                });
+                                battery.add_child(icon);
+                                battery.add_child(label);
+                                row.add_child(battery);
+                                this._watchCompactBattery(icon, label, state);
+                            } else {
+                                row.add_child(source
+                                    ? copyIcon(source, 16)
+                                    : new St.Icon({
+                                        icon_name: fallbackNames[slot],
+                                        icon_size: 16,
+                                    }));
+                            }
                         }
                         state.replacement.add_child(row);
                     }
@@ -733,6 +814,11 @@ export class StatusAreaManager {
                     GLib.source_remove(state.clockTimer);
                 if (state.clockSignal)
                     state.clockSettings.disconnect(state.clockSignal);
+                if (state.batteryTimer)
+                    GLib.source_remove(state.batteryTimer);
+                if (state.batteryProxy && state.batterySignal)
+                    state.batteryProxy.disconnect(state.batterySignal);
+                state.batteryProxy = null;
                 this._compact.delete(indicator);
             });
             this._compact.set(indicator, state);
