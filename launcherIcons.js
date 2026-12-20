@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 const DISTRIBUTION_ICONS = {
     'distributor-logo-debian': ['debian-logo.png', 'debian-logo'],
     'distributor-logo-ubuntu': ['ubuntu-logo.svg', 'ubuntu-logo'],
+    'hadassaos-logo': ['hadassaos-logo.png', 'hadassaos-logo'],
 };
 
 export function getLauncherIcon(name, symbolic = false) {

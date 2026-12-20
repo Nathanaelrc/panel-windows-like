@@ -977,11 +977,17 @@ export class PanelManager {
                 continue;
             const configured = this._settings.get_string('app-menu-icon');
             icon.icon_size = this._settings.get_int('launcher-icon-size');
+            if (configured === 'hadassaos-logo')
+                icon.icon_size = Math.max(
+                    icon.icon_size,
+                    this._settings.get_int('launcher-icon-size') + 4);
             if (['left', 'right'].includes(this._settings.get_string('panel-position')))
                 icon.icon_size = Math.min(icon.icon_size,
                     this._settings.get_int('panel-height') - 12);
             icon.gicon = getLauncherIcon(configured,
                 this._settings.get_string('app-menu-icon-style') === 'symbolic');
+            icon.y_align = Clutter.ActorAlign.CENTER;
+            icon.x_align = Clutter.ActorAlign.CENTER;
         }
     }
 }

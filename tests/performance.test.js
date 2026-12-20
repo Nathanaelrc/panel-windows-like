@@ -430,6 +430,14 @@ export async function run(panel, featuresOnly = false) {
         const [viewportX] = panel._taskViewport.get_transformed_position();
         assert(trayX >= viewportX + panel._taskViewport.width,
             'System tray is not to the right of the taskbar');
+        settings.set_string('app-menu-icon', 'hadassaos-logo');
+        panel._updateLauncherIcon();
+        await wait();
+        assert(panel._launcher._zorinIcon.icon_size >=
+            settings.get_int('launcher-icon-size') &&
+            panel._launcher._zorinIcon.y_align === Clutter.ActorAlign.CENTER &&
+            panel._launcher._zorinIcon.x_align === Clutter.ActorAlign.CENTER,
+        'HadassaOS logo was not centered or sized consistently');
         const [statusX] = statusGroup.get_transformed_position();
         const desktop = panel._showDesktop._button;
         const [desktopX] = desktop.get_transformed_position();
