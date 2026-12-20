@@ -31,6 +31,11 @@ curl -fsSLo /etc/apt/sources.list.d/brave-browser-release.sources \
 apt-get update
 apt-get install -y brave-browser
 
+# Install the current Papirus icon theme and set it as the system default.
+add-apt-repository -y ppa:papirus/papirus || true
+apt-get update
+apt-get install -y papirus-icon-theme
+
 # Keep Snap available as an optional choice, but do not preinstall snapd.
 apt-get purge -y snapd gnome-software-plugin-snap || true
 systemctl disable --now snapd.service snapd.socket snapd.seeded.service 2>/dev/null || true
@@ -96,6 +101,7 @@ cat >/etc/dconf/db/local.d/00-hadassaos-desktop <<'EOF'
 [org/gnome/desktop/interface]
 color-scheme='default'
 show-battery-percentage=true
+icon-theme='Papirus'
 
 [org/gnome/desktop/session]
 idle-delay=uint32 300
