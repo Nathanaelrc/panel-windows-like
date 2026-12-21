@@ -180,6 +180,8 @@ export class PanelManager {
             () => this._settings.get_boolean('hide-dock-with-panel')
                 ? this._suppressDockExtensions()
                 : this._restoreDockExtensions());
+        this._connect(this._settings, 'changed::hide-overview-dash',
+            () => this._syncOverviewDash());
         this._connect(this._settings, 'changed::panel-autohide',
             () => this._configureAutohide());
         this._connect(this._settings, 'changed::dynamic-transparency',
@@ -254,6 +256,7 @@ export class PanelManager {
         setStockPanelStruts(false);
         Main.panel.hide();
         this._suppressDockExtensions();
+        this._syncOverviewDash();
         this._configureAutohide();
         this._queueWindowCheck();
         this._syncSecondaryPanels();
@@ -308,6 +311,7 @@ export class PanelManager {
         }
 
         this._restoreDockExtensions();
+        this._restoreOverviewDash();
 
         // Restore the stock panel exactly to the state it had before enable.
         // This avoids making the stock panel visible when another mode or
@@ -446,6 +450,35 @@ export class PanelManager {
         for (const uuid of this._dockExtensionsHidden)
             Main.extensionManager.enableExtension?.(uuid);
         this._dockExtensionsHidden = [];
+    }
+
+    _syncOverviewDash() {
+        const dash = Main.overview.dash;
+        if (!dash)
+            return;
+        if (!this._settings.get_boolean('hide-overview-dash')) {
+            this._restoreOverviewDash();
+            return;
+        }
+        if (!this._overviewDashState) {
+            this._overviewDashState = {
+                visible: dash.visible,
+                height: dash.height_set ? dash.height : -1,
+            };
+        }
+        // The overview layout reserves the dash's preferred height even when hidden.
+        dash.hide();
+        dash.height = 0;
+    }
+
+    _restoreOverviewDash() {
+        const state = this._overviewDashState;
+        const dash = Main.overview.dash;
+        this._overviewDashState = null;
+        if (!state || !dash)
+            return;
+        dash.height = state.height;
+        dash.visible = state.visible;
     }
 
     _timeout(delay, callback) {

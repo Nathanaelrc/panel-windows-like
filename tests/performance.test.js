@@ -54,6 +54,15 @@ export async function run(panel, featuresOnly = false) {
         !panel._isDockExtension('dash-to-panel@example.com') &&
         !panel._isDockExtension('test-extension@local'),
     'GNOME Dock and Desktop Icons detection included the wrong extensions');
+    const overviewDash = Main.overview.dash;
+    assert(!overviewDash.visible && overviewDash.height === 0,
+        'Activities dash should be hidden while the panel is enabled');
+    panel._settings.set_boolean('hide-overview-dash', false);
+    assert(overviewDash.visible && !overviewDash.height_set,
+        'Activities dash was not restored when the option was disabled');
+    panel._settings.set_boolean('hide-overview-dash', true);
+    assert(!overviewDash.visible && overviewDash.height === 0,
+        'Activities dash was not hidden again');
     const scanRoot = GLib.dir_make_tmp('zorin-file-search-XXXXXX');
     try {
         for (const path of ['Docs/Informe Café.txt', '.private/informe cafe.txt', 'other.txt']) {

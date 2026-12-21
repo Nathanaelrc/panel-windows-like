@@ -582,6 +582,12 @@ msgstr "Botón Mostrar escritorio"
 msgid "Restore the same windows when pressed again."
 msgstr "Restaura las mismas ventanas al pulsarlo de nuevo."
 
+msgid "Hide the Activities dash"
+msgstr "Ocultar la barra de Actividades"
+
+msgid "Remove the app bar at the bottom of the Activities overview."
+msgstr "Quita la barra de aplicaciones de la parte inferior de la vista de Actividades."
+
 msgid "Hide the GNOME dock"
 msgstr "Ocultar el dock de GNOME"
 

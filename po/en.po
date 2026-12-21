@@ -579,6 +579,12 @@ msgstr "Show desktop button"
 msgid "Restore the same windows when pressed again."
 msgstr "Restore the same windows when pressed again."
 
+msgid "Hide the Activities dash"
+msgstr "Hide the Activities dash"
+
+msgid "Remove the app bar at the bottom of the Activities overview."
+msgstr "Remove the app bar at the bottom of the Activities overview."
+
 msgid "Hide the GNOME dock"
 msgstr "Hide the GNOME dock"
 
