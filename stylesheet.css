@@ -163,6 +163,16 @@
     spacing: 6px;
 }
 
+.zorin-compact-status-column {
+    spacing: 6px;
+    min-height: 96px;
+    max-height: 96px;
+}
+
+.zorin-compact-status-column StIcon {
+    icon-size: 18px;
+}
+
 .zorin-panel-vertical .zorin-compact-system-grid > StIcon,
 .zorin-panel-vertical .zorin-battery-indicator {
     min-height: 22px;

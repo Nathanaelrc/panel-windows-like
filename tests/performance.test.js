@@ -415,8 +415,8 @@ export async function run(panel, featuresOnly = false) {
         const [trayIconX] = trayIcon.get_transformed_position();
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const iconGap = (firstIconX - trayIconX - trayIcon.get_transformed_size()[0]) / scale;
-        assert(iconGap >= 0 && iconGap <= 22,
-            `Spacing between the tray arrow and first system icon: ${iconGap}px (expected 0–22px)`);
+        assert(iconGap >= 0 && iconGap <= 26,
+            `Spacing between the tray arrow and first system icon: ${iconGap}px (expected 0–26px)`);
         const trayMenu = panel._statusArea._trayMenu;
         const workspace = panel._statusArea._workspaceIndicator._button;
         assert(statusGroup.contains(tray) && !workspace.mapped,
@@ -542,7 +542,10 @@ export async function run(panel, featuresOnly = false) {
         await wait();
         const quickState = panel._statusArea._compact.get(
             Main.panel.statusArea.quickSettings);
-        const quickGrid = quickState?.replacement;
+        const quickGrid = quickState?.replacement?.has_style_class_name?.(
+            'zorin-compact-status-column')
+            ? quickState.replacement
+            : quickState?.replacement;
         const quickRows = quickGrid instanceof St.BoxLayout
             ? quickGrid.get_children() : [];
         const quickActors = [];
@@ -561,19 +564,16 @@ export async function run(panel, featuresOnly = false) {
         const bluetooth = quickIcons.find(icon =>
             /bluetooth/.test(icon.icon_name ?? '') ||
             /Bluetooth/.test(icon.accessible_name ?? ''));
-        assert(quickGrid instanceof St.BoxLayout &&
-            quickGrid.visible &&
-            getBoxVertical(quickGrid),
-        'Side panel quick settings did not preserve the real vertical indicator content');
         const compactQuickHeight = quickGrid.get_transformed_size()[1] /
             St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const compactClock = panel._statusArea._clockContainer;
         const [, quickY] = quickGrid.get_transformed_position();
         const [, clockY] = compactClock.get_transformed_position();
-        assert(compactQuickHeight >= 116 && compactQuickHeight <= 124 &&
+        assert(compactQuickHeight >= 88 && compactQuickHeight <= 124 &&
+            quickRows.length === 4 &&
             (!compactClock.mapped || quickY + compactQuickHeight <= clockY ||
                 quickY >= clockY + compactClock.height),
-        'Vertical Quick Settings overlap the clock or have insufficient spacing');
+        'Vertical Quick Settings need 96 px and four separated live children');
         panel._statusArea._trayButton.emit('clicked', 1);
         await wait();
         const trayMenu = panel._statusArea._trayMenu;

@@ -577,7 +577,7 @@ export class StatusAreaManager {
                 ? (key === 'dateMenu'
                     ? 44
                     : key === 'quickSettings'
-                        ? 120
+                        ? 96
                         : 36)
                 : this._settings.get_int('panel-height') - 8;
             const pixels = height * scale;
@@ -809,19 +809,88 @@ export class StatusAreaManager {
                     });
             } else {
                 if (key === 'quickSettings') {
-                    setBoxVertical(state.originals, true);
-                    state.originals.visible = true;
-                    state.originals.style = 'spacing: 6px;';
-                    state.wrapper.style =
-                        'min-height: 120px; max-height: 120px;';
-                    state.replacement = state.originals;
-                    state.wrapper.add_child(state.replacement);
-                    indicator.add_child(state.wrapper);
-                    state.destroyId = indicator.connect('destroy', () => {
-                        this._compact.delete(indicator);
+                    const icons = [];
+                    const collectStatusIcons = (actor, root = false) => {
+                        if (!root && !actor.visible)
+                            return;
+                        if (actor instanceof St.Icon && (actor.gicon || actor.icon_name))
+                            icons.push(actor);
+                        for (const child of actor.get_children())
+                            collectStatusIcons(child);
+                    };
+                    for (const child of children)
+                        collectStatusIcons(child, true);
+                    state.originals.visible = false;
+                    state.originals.style = '';
+                    state.replacement = new St.BoxLayout({
+                        ...boxLayoutProps(true),
+                        style_class: 'zorin-compact-status-column',
+                        x_expand: true,
+                        y_expand: true,
+                        x_align: Clutter.ActorAlign.CENTER,
+                        y_align: Clutter.ActorAlign.CENTER,
                     });
-                    this._compact.set(indicator, state);
-                    continue;
+                    const namesFor = source => [
+                        source.icon_name ?? '',
+                        ...(source.gicon?.get_names?.() ?? []),
+                    ].filter(Boolean).join(' ').toLocaleLowerCase();
+                    const byRole = role => {
+                        const namesRole = source => {
+                            const names = namesFor(source);
+                            if (role === 'network')
+                                return /network|wifi|wireless|wired|vpn/.test(names);
+                            if (role === 'volume')
+                                return /audio-volume|microphone/.test(names);
+                            if (role === 'battery')
+                                return /battery|power/.test(names);
+                            if (role === 'bluetooth')
+                                return /bluetooth/.test(names);
+                            return false;
+                        };
+                        return icons.find(namesRole);
+                    };
+                    const copyLiveIcon = (source, fallback, size = 20) => {
+                        const copy = new St.Icon({
+                            icon_name: fallback,
+                            icon_size: size,
+                            x_align: Clutter.ActorAlign.CENTER,
+                            y_align: Clutter.ActorAlign.CENTER,
+                        });
+                        if (source) {
+                            for (const property of ['gicon', 'icon-name', 'visible']) {
+                                state.bindings.push(source.bind_property(property,
+                                    copy, property, GObject.BindingFlags.SYNC_CREATE));
+                            }
+                        }
+                        return copy;
+                    };
+                    const network = copyLiveIcon(
+                        byRole('network'), 'network-offline-symbolic');
+                    const volume = copyLiveIcon(
+                        byRole('volume'), 'audio-volume-high-symbolic');
+                    const batteryRow = new St.BoxLayout({
+                        style_class: 'zorin-battery-indicator',
+                        x_align: Clutter.ActorAlign.CENTER,
+                        y_align: Clutter.ActorAlign.CENTER,
+                        ...boxLayoutProps(true),
+                    });
+                    const battery = copyLiveIcon(
+                        byRole('battery'), 'battery-full-symbolic', 16);
+                    const batteryLabel = new St.Label({
+                        style_class: 'zorin-battery-label',
+                        text: '',
+                        x_align: Clutter.ActorAlign.CENTER,
+                        y_align: Clutter.ActorAlign.CENTER,
+                    });
+                    batteryRow.add_child(battery);
+                    batteryRow.add_child(batteryLabel);
+                    const bluetooth = copyLiveIcon(
+                        byRole('bluetooth'), 'bluetooth-disabled-symbolic');
+                    this._watchCompactNetwork(network, state);
+                    this._watchCompactBattery(battery, batteryLabel, state);
+                    this._watchCompactBluetooth(bluetooth, state);
+                    for (const item of [network, volume, batteryRow, bluetooth])
+                        state.replacement.add_child(item);
                 }
                 const icon = indicator.container?.get_first_child?.() ||
                     children.find(child => child instanceof St.Icon) || null;
