@@ -366,8 +366,8 @@ export class StatusAreaManager {
     }
 
     _watchMenus() {
-        this._syncIndicatorGeometry();
         this._syncCompactIndicators();
+        this._syncIndicatorGeometry();
         for (const indicator of Object.values(Main.panel.statusArea)) {
             const menu = indicator?.menu;
             if (!menu || this._menuStates.has(menu))
@@ -540,10 +540,12 @@ export class StatusAreaManager {
             setBoxVertical(this._statusGroup, vertical);
         setBoxVertical(Main.panel._rightBox, vertical);
         this._syncIndicatorGeometry();
-        if (vertical)
+        if (vertical) {
             this._syncCompactIndicators();
-        else
+            this._syncIndicatorGeometry();
+        } else {
             this._restoreCompactIndicators();
+        }
         if (this._clockContainer)
             this._clockContainer.x_align = vertical
                 ? Clutter.ActorAlign.CENTER
@@ -573,13 +575,16 @@ export class StatusAreaManager {
                     this._indicatorGeometry.delete(indicator));
                 this._indicatorGeometry.set(indicator, state);
             }
-            const height = vertical
-                ? (key === 'dateMenu'
-                    ? 44
-                    : key === 'quickSettings'
-                        ? 96
-                        : 36)
+            let height = vertical
+                ? (key === 'dateMenu' ? 44 : 36)
                 : this._settings.get_int('panel-height') - 8;
+            const column = vertical && key === 'quickSettings'
+                ? this._compact.get(indicator)?.replacement : null;
+            if (column?.get_stage()) {
+                // Fit the live icon column exactly so rows neither overlap nor float.
+                const [, natural] = column.get_preferred_height(-1);
+                height = Math.max(height, Math.ceil(natural / scale) + 4);
+            }
             const pixels = height * scale;
             if (indicator.height !== pixels)
                 indicator.height = pixels;

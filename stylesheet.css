@@ -164,8 +164,8 @@
 }
 
 .zorin-compact-status-column {
-    spacing: 6px;
-    padding: 4px 0;
+    spacing: 10px;
+    padding: 2px 0;
 }
 
 .zorin-compact-status-column StIcon {
@@ -178,7 +178,7 @@
 }
 
 .zorin-battery-indicator {
-    spacing: 1px;
+    spacing: 2px;
 }
 
 .zorin-battery-label {

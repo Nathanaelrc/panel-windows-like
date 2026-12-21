@@ -569,11 +569,19 @@ export async function run(panel, featuresOnly = false) {
         const compactClock = panel._statusArea._clockContainer;
         const [, quickY] = quickGrid.get_transformed_position();
         const [, clockY] = compactClock.get_transformed_position();
-        assert(compactQuickHeight >= 88 && compactQuickHeight <= 124 &&
+        assert(compactQuickHeight >= 110 && compactQuickHeight <= 150 &&
             quickRows.length === 4 &&
             (!compactClock.mapped || quickY + compactQuickHeight <= clockY ||
                 quickY >= clockY + compactClock.height),
         'Vertical Quick Settings need four separated live children');
+        const visibleRows = quickRows.filter(row => row.visible);
+        for (let i = 1; i < visibleRows.length; i++) {
+            const [, prevY] = visibleRows[i - 1].get_transformed_position();
+            const [, prevHeight] = visibleRows[i - 1].get_transformed_size();
+            const [, rowY] = visibleRows[i].get_transformed_position();
+            assert(prevY + prevHeight <= rowY + 0.5,
+                'Vertical Quick Settings rows must not overlap');
+        }
         panel._statusArea._trayButton.emit('clicked', 1);
         await wait();
         const trayMenu = panel._statusArea._trayMenu;
