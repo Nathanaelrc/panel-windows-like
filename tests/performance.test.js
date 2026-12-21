@@ -573,7 +573,7 @@ export async function run(panel, featuresOnly = false) {
             quickRows.length === 4 &&
             (!compactClock.mapped || quickY + compactQuickHeight <= clockY ||
                 quickY >= clockY + compactClock.height),
-        'Vertical Quick Settings need 96 px and four separated live children');
+        'Vertical Quick Settings need four separated live children');
         panel._statusArea._trayButton.emit('clicked', 1);
         await wait();
         const trayMenu = panel._statusArea._trayMenu;

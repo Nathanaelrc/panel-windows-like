@@ -889,26 +889,27 @@ export class StatusAreaManager {
                     this._watchCompactNetwork(network, state);
                     this._watchCompactBattery(battery, batteryLabel, state);
                     this._watchCompactBluetooth(bluetooth, state);
-                    for (const item of [network, volume, batteryRow, bluetooth])
+                    // Bottom-to-top reading keeps the horizontal Quick Settings order.
+                    for (const item of [batteryRow, volume, bluetooth, network])
                         state.replacement.add_child(item);
-                }
-                const icon = indicator.container?.get_first_child?.() ||
-                    children.find(child => child instanceof St.Icon) || null;
-                const iconName = key.startsWith('sysmonitor@')
+                } else {
+                    const icon = indicator.container?.get_first_child?.() ||
+                        children.find(child => child instanceof St.Icon) || null;
+                    const iconName = key.startsWith('sysmonitor@')
                         ? 'utilities-system-monitor-symbolic'
                         : icon?.icon_name || 'application-x-executable-symbolic';
-                state.replacement = new St.Icon({
-                    icon_name: key === 'quickSettings'
-                        ? 'preferences-system-symbolic' : iconName,
-                    icon_size: 20,
-                    x_expand: true,
-                    x_align: Clutter.ActorAlign.CENTER,
-                    y_align: Clutter.ActorAlign.CENTER,
-                });
-                if (icon && key !== 'quickSettings' && !key.startsWith('sysmonitor@')) {
-                    for (const property of ['gicon', 'icon-name']) {
-                        state.bindings.push(icon.bind_property(property,
-                            state.replacement, property, GObject.BindingFlags.SYNC_CREATE));
+                    state.replacement = new St.Icon({
+                        icon_name: iconName,
+                        icon_size: 20,
+                        x_expand: true,
+                        x_align: Clutter.ActorAlign.CENTER,
+                        y_align: Clutter.ActorAlign.CENTER,
+                    });
+                    if (icon && !key.startsWith('sysmonitor@')) {
+                        for (const property of ['gicon', 'icon-name']) {
+                            state.bindings.push(icon.bind_property(property,
+                                state.replacement, property, GObject.BindingFlags.SYNC_CREATE));
+                        }
                     }
                 }
             }

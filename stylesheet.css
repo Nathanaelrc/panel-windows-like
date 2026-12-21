@@ -165,8 +165,7 @@
 
 .zorin-compact-status-column {
     spacing: 6px;
-    min-height: 96px;
-    max-height: 96px;
+    padding: 4px 0;
 }
 
 .zorin-compact-status-column StIcon {
