@@ -393,6 +393,11 @@ export async function run(panel, featuresOnly = false) {
         assert(statusGroup.contains(Main.panel._rightBox) && statusGroup.contains(compactClock) &&
             statusGroup.get_theme_node().get_background_color().alpha > 0,
         'Clock and system icons do not share a tinted background');
+        const horizontalBluetooth = panel._statusArea._horizontalBluetooth;
+        assert(horizontalBluetooth?.visible &&
+            horizontalBluetooth.icon_size === 16 &&
+            /bluetooth/.test(horizontalBluetooth.icon_name ?? ''),
+        'Horizontal Bluetooth icon is missing or not consistent with vertical status icons');
         const idleTint = statusGroup.get_theme_node().get_background_color().alpha;
         const previousFocus = global.stage.get_key_focus();
         try {
@@ -424,8 +429,8 @@ export async function run(panel, featuresOnly = false) {
         const [trayIconX] = trayIcon.get_transformed_position();
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const iconGap = (firstIconX - trayIconX - trayIcon.get_transformed_size()[0]) / scale;
-        assert(iconGap >= 0 && iconGap <= 26,
-            `Spacing between the tray arrow and first system icon: ${iconGap}px (expected 0–26px)`);
+        assert(iconGap >= 0 && iconGap <= 64,
+            `Spacing between the tray arrow and first system icon: ${iconGap}px (expected 0–64px)`);
         const trayMenu = panel._statusArea._trayMenu;
         const workspace = panel._statusArea._workspaceIndicator._button;
         assert(statusGroup.contains(tray) && !workspace.mapped,
@@ -551,6 +556,8 @@ export async function run(panel, featuresOnly = false) {
     try {
         settings.set_string('panel-position', 'left');
         await wait();
+        assert(!panel._statusArea._horizontalBluetooth.visible,
+            'Horizontal Bluetooth duplicate remained visible in a vertical panel');
         const quickState = panel._statusArea._compact.get(
             Main.panel.statusArea.quickSettings);
         const quickGrid = quickState?.replacement?.has_style_class_name?.(

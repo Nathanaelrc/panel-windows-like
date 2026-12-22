@@ -294,6 +294,12 @@
     icon-size: 16px;
 }
 
+.zorin-status-container .pwl-horizontal-bluetooth {
+    min-width: 16px;
+    min-height: 16px;
+    icon-size: 16px;
+}
+
 .zorin-status-container .panel-status-indicators-box {
     spacing: 12px;
 }

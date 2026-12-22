@@ -43,6 +43,8 @@ export class StatusAreaManager {
         this._watchingStatus = false;
         this._anchors = new Map();
         this._anchoredMenus = new Set();
+        this._horizontalBluetooth = null;
+        this._horizontalBluetoothState = null;
     }
 
     // Opens the real indicator menu for a point clicked on a Clutter.Clone of
@@ -130,6 +132,17 @@ export class StatusAreaManager {
             parent.remove_child(actor);
             this._statusGroup.add_child(actor);
         }
+        this._horizontalBluetooth = new St.Icon({
+            style_class: 'pwl-horizontal-bluetooth',
+            icon_name: 'bluetooth-disabled-symbolic',
+            icon_size: 16,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._horizontalBluetoothState = {};
+        this._statusGroup.insert_child_at_index(this._horizontalBluetooth, 1);
+        this._watchCompactBluetooth(
+            this._horizontalBluetooth, this._horizontalBluetoothState);
 
         this._clockContainer = new St.BoxLayout({
             style_class: 'zorin-clock-container',
@@ -277,6 +290,10 @@ export class StatusAreaManager {
         }
         this._restoreCompactIndicators();
         this._clearStatusTones();
+        this._disconnectBluetoothState(this._horizontalBluetoothState);
+        this._horizontalBluetooth?.destroy();
+        this._horizontalBluetooth = null;
+        this._horizontalBluetoothState = null;
         for (const [indicator, state] of this._indicatorGeometry) {
             indicator.disconnect(state.destroyId);
             indicator.height = state.height;
@@ -577,6 +594,8 @@ export class StatusAreaManager {
         if (this._statusGroup)
             setBoxVertical(this._statusGroup, vertical);
         setBoxVertical(Main.panel._rightBox, vertical);
+        if (this._horizontalBluetooth)
+            this._horizontalBluetooth.visible = !vertical;
         this._syncIndicatorGeometry();
         if (vertical) {
             this._syncCompactIndicators();
@@ -702,10 +721,7 @@ export class StatusAreaManager {
         icon._pwlManualTone = true;
         let connected = false;
         const update = () => {
-            if (!state.bluetoothProxy)
-                return;
-            const powered = state.bluetoothProxy
-                .get_cached_property('Powered')?.unpack();
+            const powered = state.bluetoothPowered === true;
             icon.icon_name = powered
                 ? 'bluetooth-active-symbolic'
                 : 'bluetooth-disabled-symbolic';
@@ -720,29 +736,44 @@ export class StatusAreaManager {
                 null, null, Gio.DBusCallFlags.NONE, -1, null, (bus, result) => {
                     try {
                         const [objects] = bus.call_finish(result).recursiveUnpack();
-                        connected = Object.values(objects).some(interfaces =>
-                            interfaces['org.bluez.Device1']?.Connected === true);
+                        state.bluetoothPowered = false;
+                        connected = false;
+                        for (const interfaces of Object.values(objects)) {
+                            const adapter = interfaces['org.bluez.Adapter1'];
+                            if (adapter) {
+                                const powered = adapter.Powered;
+                                state.bluetoothPowered = powered?.unpack?.() ?? powered ?? false;
+                            }
+                            const device = interfaces['org.bluez.Device1'];
+                            if (device) {
+                                const value = device.Connected;
+                                if (value?.unpack?.() ?? value ?? false)
+                                    connected = true;
+                            }
+                        }
                     } catch {
+                        state.bluetoothPowered = false;
                         connected = false;
                     }
                     update();
                 });
         };
         try {
-            const proxy = Gio.DBusProxy.new_for_bus_sync(
-                Gio.BusType.SYSTEM,
-                Gio.DBusProxyFlags.NONE,
-                null,
-                'org.bluez',
-                '/org/bluez/hci0',
-                'org.bluez.Adapter1',
-                null);
-            state.bluetoothProxy = proxy;
-            state.bluetoothSignal = proxy.connect(
-                'g-properties-changed', () => refreshDevices());
             state.bluetoothDeviceSignal = Gio.DBus.system.signal_subscribe(
                 'org.bluez', 'org.freedesktop.DBus.Properties', 'PropertiesChanged',
                 null, 'org.bluez.Device1', Gio.DBusSignalFlags.NONE,
+                () => refreshDevices());
+            state.bluetoothAdapterSignal = Gio.DBus.system.signal_subscribe(
+                'org.bluez', 'org.freedesktop.DBus.Properties', 'PropertiesChanged',
+                null, 'org.bluez.Adapter1', Gio.DBusSignalFlags.NONE,
+                () => refreshDevices());
+            state.bluetoothObjectSignal = Gio.DBus.system.signal_subscribe(
+                'org.bluez', 'org.freedesktop.DBus.ObjectManager',
+                'InterfacesAdded', null, null, Gio.DBusSignalFlags.NONE,
+                () => refreshDevices());
+            state.bluetoothRemoveSignal = Gio.DBus.system.signal_subscribe(
+                'org.bluez', 'org.freedesktop.DBus.ObjectManager',
+                'InterfacesRemoved', null, null, Gio.DBusSignalFlags.NONE,
                 () => refreshDevices());
             state.bluetoothTimer = GLib.timeout_add_seconds(
                 GLib.PRIORITY_DEFAULT, 10, () => {
@@ -757,6 +788,30 @@ export class StatusAreaManager {
             icon.accessible_name = _('Bluetooth unavailable');
             logError(error, 'Zorin Style Panel: BlueZ unavailable');
         }
+    }
+
+    _disconnectBluetoothState(state) {
+        if (!state)
+            return;
+        if (state.bluetoothTimer) {
+            GLib.source_remove(state.bluetoothTimer);
+            state.bluetoothTimer = 0;
+        }
+        for (const key of [
+            'bluetoothDeviceSignal',
+            'bluetoothAdapterSignal',
+            'bluetoothObjectSignal',
+            'bluetoothRemoveSignal',
+        ]) {
+            if (state[key]) {
+                Gio.DBus.system.signal_unsubscribe(state[key]);
+                state[key] = 0;
+            }
+        }
+        if (state.bluetoothProxy && state.bluetoothSignal)
+            state.bluetoothProxy.disconnect(state.bluetoothSignal);
+        state.bluetoothProxy = null;
+        state.bluetoothSignal = 0;
     }
 
     _watchCompactBattery(icon, label, state) {
@@ -991,15 +1046,9 @@ export class StatusAreaManager {
                     GLib.source_remove(state.networkTimer);
                 if (state.networkProxy && state.networkSignal)
                     state.networkProxy.disconnect(state.networkSignal);
-                if (state.bluetoothTimer)
-                    GLib.source_remove(state.bluetoothTimer);
-                if (state.bluetoothProxy && state.bluetoothSignal)
-                    state.bluetoothProxy.disconnect(state.bluetoothSignal);
-                if (state.bluetoothDeviceSignal)
-                    Gio.DBus.system.signal_unsubscribe(state.bluetoothDeviceSignal);
+                this._disconnectBluetoothState(state);
                 state.batteryProxy = null;
                 state.networkProxy = null;
-                state.bluetoothProxy = null;
                 this._compact.delete(indicator);
             });
             this._compact.set(indicator, state);
@@ -1021,12 +1070,7 @@ export class StatusAreaManager {
                 GLib.source_remove(state.networkTimer);
             if (state.networkProxy && state.networkSignal)
                 state.networkProxy.disconnect(state.networkSignal);
-            if (state.bluetoothTimer)
-                GLib.source_remove(state.bluetoothTimer);
-            if (state.bluetoothProxy && state.bluetoothSignal)
-                state.bluetoothProxy.disconnect(state.bluetoothSignal);
-            if (state.bluetoothDeviceSignal)
-                Gio.DBus.system.signal_unsubscribe(state.bluetoothDeviceSignal);
+            this._disconnectBluetoothState(state);
             for (const binding of state.bindings)
                 binding?.unbind();
             indicator.remove_child(state.wrapper);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2
+
+- Always show a 16px Bluetooth status icon on horizontal panels, even when GNOME hides it from Quick Settings.
+- Use the same BlueZ adapter and device-state logic in horizontal and vertical panels.
+- Hide the horizontal duplicate in side panels so each icon is shown exactly once.
+
 ## 0.9.1
 
 - Replace the oversized HadassaOS menu logo with a clean, recognizable hexagonal monogram and install it in SVG/PNG form.
