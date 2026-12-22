@@ -443,10 +443,12 @@ export async function run(panel, featuresOnly = false) {
         panel._updateLauncherIcon();
         await wait();
         assert(panel._launcher._zorinIcon.icon_size >=
-            settings.get_int('launcher-icon-size') &&
+            1 &&
+            panel._launcher._zorinIcon.icon_size <=
+            settings.get_int('panel-height') - 12 &&
             panel._launcher._zorinIcon.y_align === Clutter.ActorAlign.CENTER &&
             panel._launcher._zorinIcon.x_align === Clutter.ActorAlign.CENTER,
-        'HadassaOS logo was not centered or sized consistently');
+        'HadassaOS logo was not centered or kept inside the panel');
         const [statusX] = statusGroup.get_transformed_position();
         const desktop = panel._showDesktop._button;
         const [desktopX] = desktop.get_transformed_position();

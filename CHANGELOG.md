@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1
+
+- Replace the oversized HadassaOS menu logo with a clean, recognizable hexagonal monogram and install it in SVG/PNG form.
+- Keep horizontal and vertical launcher icons inside the available panel height instead of allowing a configured size to overflow.
+
 ## 0.9.0
 
 - Keep task, launcher and status icons and panel/menu text on whole physical pixels at fractional scales (125%, 150%, 175%), fixing blurry favourites and jagged small fonts.

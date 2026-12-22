@@ -34,7 +34,7 @@ import {
 } from './compat.js';
 import {ShowDesktopButton} from './panelExtras.js';
 import {ApplicationsMenuManager} from './applicationsMenu.js';
-import {getLauncherIcon, primaryIconName} from './launcherIcons.js';
+import {getLauncherIcon} from './launcherIcons.js';
 import {snapIconSize} from './pixelGrid.js';
 import {
     applyTheme,
@@ -1028,10 +1028,7 @@ export class PanelManager {
                 continue;
             const configured = this._settings.get_string('app-menu-icon');
             let size = this._settings.get_int('launcher-icon-size');
-            if (primaryIconName(configured) === 'hadassaos-logo')
-                size += 4;
-            if (['left', 'right'].includes(this._settings.get_string('panel-position')))
-                size = Math.min(size, this._settings.get_int('panel-height') - 12);
+            size = Math.min(size, this._settings.get_int('panel-height') - 12);
             icon.icon_size = snapIconSize(size, getMonitorScale(monitorIndex));
             icon.gicon = getLauncherIcon(configured,
                 this._settings.get_string('app-menu-icon-style') === 'symbolic');
