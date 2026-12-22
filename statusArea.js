@@ -20,6 +20,7 @@ import {
     openContextMenu, panelSide, setBoxVertical, watchActorChildren,
 } from './compat.js';
 import {WorkspaceIndicator} from './panelExtras.js';
+import {applyStatusTone, statusToneFor} from './statusTones.js';
 
 // These boxes belong to Panel's internal layout. Reparenting existing actors
 // preserves extension indicators and their menus; verify box names in Shell 45-51.
@@ -36,6 +37,7 @@ export class StatusAreaManager {
         this._allocationTimeouts = new Map();
         this._compact = new Map();
         this._indicatorGeometry = new Map();
+        this._toneIcons = new Map();
         this._statusWatchSignals = [];
         this._statusSyncId = 0;
         this._watchingStatus = false;
@@ -274,6 +276,7 @@ export class StatusAreaManager {
             this._statusSyncId = 0;
         }
         this._restoreCompactIndicators();
+        this._clearStatusTones();
         for (const [indicator, state] of this._indicatorGeometry) {
             indicator.disconnect(state.destroyId);
             indicator.height = state.height;
@@ -365,9 +368,44 @@ export class StatusAreaManager {
         });
     }
 
+    _syncStatusTones() {
+        const root = Main.panel.statusArea.quickSettings;
+        if (!root)
+            return;
+        const visit = actor => {
+            if (actor instanceof St.Icon && !this._toneIcons.has(actor)) {
+                const update = () => {
+                    if (actor._pwlManualTone)
+                        return;
+                    applyStatusTone(actor, statusToneFor(
+                        actor.icon_name || actor.gicon?.get_names?.()[0]));
+                };
+                this._toneIcons.set(actor, [
+                    actor.connect('notify::icon-name', update),
+                    actor.connect('notify::gicon', update),
+                    actor.connect('destroy', () => this._toneIcons.delete(actor)),
+                ]);
+                update();
+            }
+            for (const child of actor.get_children())
+                visit(child);
+        };
+        visit(root);
+    }
+
+    _clearStatusTones() {
+        for (const [icon, ids] of this._toneIcons) {
+            for (const id of ids)
+                icon.disconnect(id);
+            applyStatusTone(icon, null);
+        }
+        this._toneIcons.clear();
+    }
+
     _watchMenus() {
         this._syncCompactIndicators();
         this._syncIndicatorGeometry();
+        this._syncStatusTones();
         for (const indicator of Object.values(Main.panel.statusArea)) {
             const menu = indicator?.menu;
             if (!menu || this._menuStates.has(menu))
@@ -546,6 +584,7 @@ export class StatusAreaManager {
         } else {
             this._restoreCompactIndicators();
         }
+        this._syncStatusTones();
         if (this._clockContainer)
             this._clockContainer.x_align = vertical
                 ? Clutter.ActorAlign.CENTER
@@ -660,21 +699,34 @@ export class StatusAreaManager {
     }
 
     _watchCompactBluetooth(icon, state) {
+        icon._pwlManualTone = true;
+        let connected = false;
         const update = () => {
             if (!state.bluetoothProxy)
                 return;
             const powered = state.bluetoothProxy
                 .get_cached_property('Powered')?.unpack();
-            const discovering = state.bluetoothProxy
-                .get_cached_property('Discovering')?.unpack();
             icon.icon_name = powered
-                ? (discovering
-                    ? 'bluetooth-active-symbolic'
-                    : 'bluetooth-active-symbolic')
+                ? 'bluetooth-active-symbolic'
                 : 'bluetooth-disabled-symbolic';
-            icon.accessible_name = powered
-                ? _('Bluetooth on')
-                : _('Bluetooth off');
+            applyStatusTone(icon, !powered ? 'off'
+                : connected ? 'bluetooth-connected' : 'bluetooth');
+            icon.accessible_name = !powered ? _('Bluetooth off')
+                : connected ? _('Bluetooth device connected') : _('Bluetooth on');
+        };
+        const refreshDevices = () => {
+            Gio.DBus.system.call('org.bluez', '/',
+                'org.freedesktop.DBus.ObjectManager', 'GetManagedObjects',
+                null, null, Gio.DBusCallFlags.NONE, -1, null, (bus, result) => {
+                    try {
+                        const [objects] = bus.call_finish(result).recursiveUnpack();
+                        connected = Object.values(objects).some(interfaces =>
+                            interfaces['org.bluez.Device1']?.Connected === true);
+                    } catch {
+                        connected = false;
+                    }
+                    update();
+                });
         };
         try {
             const proxy = Gio.DBusProxy.new_for_bus_sync(
@@ -687,15 +739,21 @@ export class StatusAreaManager {
                 null);
             state.bluetoothProxy = proxy;
             state.bluetoothSignal = proxy.connect(
-                'g-properties-changed', () => update());
+                'g-properties-changed', () => refreshDevices());
+            state.bluetoothDeviceSignal = Gio.DBus.system.signal_subscribe(
+                'org.bluez', 'org.freedesktop.DBus.Properties', 'PropertiesChanged',
+                null, 'org.bluez.Device1', Gio.DBusSignalFlags.NONE,
+                () => refreshDevices());
             state.bluetoothTimer = GLib.timeout_add_seconds(
                 GLib.PRIORITY_DEFAULT, 10, () => {
-                    update();
+                    refreshDevices();
                     return GLib.SOURCE_CONTINUE;
                 });
             update();
+            refreshDevices();
         } catch (error) {
             icon.icon_name = 'bluetooth-disabled-symbolic';
+            applyStatusTone(icon, 'off');
             icon.accessible_name = _('Bluetooth unavailable');
             logError(error, 'Zorin Style Panel: BlueZ unavailable');
         }
@@ -854,7 +912,7 @@ export class StatusAreaManager {
                         };
                         return icons.find(namesRole);
                     };
-                    const copyLiveIcon = (source, fallback, size = 20) => {
+                    const copyLiveIcon = (source, fallback, size = 16) => {
                         const copy = new St.Icon({
                             icon_name: fallback,
                             icon_size: size,
@@ -905,7 +963,7 @@ export class StatusAreaManager {
                         : icon?.icon_name || 'application-x-executable-symbolic';
                     state.replacement = new St.Icon({
                         icon_name: iconName,
-                        icon_size: 20,
+                        icon_size: 16,
                         x_expand: true,
                         x_align: Clutter.ActorAlign.CENTER,
                         y_align: Clutter.ActorAlign.CENTER,
@@ -937,6 +995,8 @@ export class StatusAreaManager {
                     GLib.source_remove(state.bluetoothTimer);
                 if (state.bluetoothProxy && state.bluetoothSignal)
                     state.bluetoothProxy.disconnect(state.bluetoothSignal);
+                if (state.bluetoothDeviceSignal)
+                    Gio.DBus.system.signal_unsubscribe(state.bluetoothDeviceSignal);
                 state.batteryProxy = null;
                 state.networkProxy = null;
                 state.bluetoothProxy = null;
@@ -965,6 +1025,8 @@ export class StatusAreaManager {
                 GLib.source_remove(state.bluetoothTimer);
             if (state.bluetoothProxy && state.bluetoothSignal)
                 state.bluetoothProxy.disconnect(state.bluetoothSignal);
+            if (state.bluetoothDeviceSignal)
+                Gio.DBus.system.signal_unsubscribe(state.bluetoothDeviceSignal);
             for (const binding of state.bindings)
                 binding?.unbind();
             indicator.remove_child(state.wrapper);

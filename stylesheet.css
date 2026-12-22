@@ -164,21 +164,21 @@
 }
 
 .zorin-compact-status-column {
-    spacing: 10px;
-    padding: 2px 0;
+    spacing: 12px;
+    padding: 4px 0;
 }
 
 .zorin-compact-status-column StIcon {
-    icon-size: 18px;
+    icon-size: 16px;
 }
 
 .zorin-panel-vertical .zorin-compact-system-grid > StIcon,
 .zorin-panel-vertical .zorin-battery-indicator {
-    min-height: 22px;
+    min-height: 24px;
 }
 
 .zorin-battery-indicator {
-    spacing: 2px;
+    spacing: 4px;
 }
 
 .zorin-battery-label {
@@ -192,7 +192,7 @@
 }
 
 .zorin-panel-vertical .zorin-status-container .panel-button StIcon {
-    icon-size: 20px;
+    icon-size: 16px;
     padding: 0;
     margin: 0;
 }
@@ -289,17 +289,81 @@
     transition-duration: 100ms;
 }
 
+/* Symbolic icons are drawn on a 16px grid; other sizes blur, worse with fractional scaling. */
 .zorin-status-container StIcon {
-    icon-size: 18px;
+    icon-size: 16px;
 }
 
 .zorin-status-container .panel-status-indicators-box {
-    spacing: 7px;
+    spacing: 12px;
 }
 
 .zorin-status-container .system-status-icon {
-    margin-left: 2px;
-    margin-right: 2px;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.zorin-status-container .pwl-tone-bluetooth {
+    color: #7cb4ff;
+}
+
+.zorin-status-container .pwl-tone-bluetooth-connected {
+    color: #3b8bff;
+}
+
+.zorin-status-container .pwl-tone-network {
+    color: #2dd4bf;
+}
+
+.zorin-status-container .pwl-tone-charging {
+    color: #22c55e;
+}
+
+.zorin-status-container .pwl-tone-warning {
+    color: #f59e0b;
+}
+
+.zorin-status-container .pwl-tone-critical {
+    color: #ef4444;
+}
+
+.zorin-status-container .pwl-tone-off {
+    color: rgba(148, 160, 176, 0.75);
+}
+
+.zorin-theme-light .zorin-status-container .pwl-tone-bluetooth,
+.zorin-theme-light.zorin-status-container .pwl-tone-bluetooth {
+    color: #4a8fe8;
+}
+
+.zorin-theme-light .zorin-status-container .pwl-tone-bluetooth-connected,
+.zorin-theme-light.zorin-status-container .pwl-tone-bluetooth-connected {
+    color: #1d63d8;
+}
+
+.zorin-theme-light .zorin-status-container .pwl-tone-network,
+.zorin-theme-light.zorin-status-container .pwl-tone-network {
+    color: #0d9488;
+}
+
+.zorin-theme-light .zorin-status-container .pwl-tone-charging,
+.zorin-theme-light.zorin-status-container .pwl-tone-charging {
+    color: #16a34a;
+}
+
+.zorin-theme-light .zorin-status-container .pwl-tone-warning,
+.zorin-theme-light.zorin-status-container .pwl-tone-warning {
+    color: #d97706;
+}
+
+.zorin-theme-light .zorin-status-container .pwl-tone-critical,
+.zorin-theme-light.zorin-status-container .pwl-tone-critical {
+    color: #dc2626;
+}
+
+.zorin-theme-light .zorin-status-container .pwl-tone-off,
+.zorin-theme-light.zorin-status-container .pwl-tone-off {
+    color: rgba(90, 100, 115, 0.6);
 }
 
 .zorin-status-container .panel-button {

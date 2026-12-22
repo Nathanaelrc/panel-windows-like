@@ -22,6 +22,7 @@ jobs:
       - name: Test pure helpers
         run: |
           gjs -m tests/quickActions.test.js
+          gjs -m tests/statusTones.test.js
           bash tests/install.test.sh
       - name: Package
         run: ./scripts/package.sh dist

@@ -15,6 +15,7 @@ sources=(
     --extra-source=panelExtras.js
     --extra-source=quickActions.js
     --extra-source=statusArea.js
+    --extra-source=statusTones.js
     --extra-source=stylePresets.js
     --extra-source=taskbar.js
     --extra-source=windowPreview.js
