@@ -7,6 +7,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
+import {pixelOffset} from './pixelGrid.js';
+
 export const SHELL_MAJOR = parseInt(Config.PACKAGE_VERSION.split('.')[0], 10);
 
 export function openContextMenu(menu, manager, event = null) {
@@ -100,6 +102,61 @@ export function removeActor(actor) {
 
 export function getScaleFactor() {
     return St.ThemeContext.get_for_stage(global.stage).scale_factor;
+}
+
+// Fractional monitor scale (e.g. 1.25); St's scale_factor only reports integers.
+export function getMonitorScale(index = null) {
+    const monitor = index ?? Main.layoutManager.primaryIndex;
+    if (monitor === null || monitor < 0 ||
+        typeof global.display.get_monitor_scale !== 'function')
+        return getScaleFactor();
+    return global.display.get_monitor_scale(monitor) || getScaleFactor();
+}
+
+function monitorAt(x, y) {
+    return Main.layoutManager.monitors.find(monitor =>
+        x >= monitor.x && x < monitor.x + monitor.width &&
+        y >= monitor.y && y < monitor.y + monitor.height) ??
+        Main.layoutManager.primaryMonitor;
+}
+
+// Shifts an actor so it paints on whole physical pixels; at fractional scales
+// half-pixel origins make icon textures blurry.
+export function alignToPixelGrid(actor) {
+    if (!actor?.get_stage())
+        return;
+    const [x, y] = actor.get_transformed_position();
+    if (!Number.isFinite(x) || !Number.isFinite(y))
+        return;
+    const monitor = monitorAt(x, y);
+    if (!monitor)
+        return;
+    const scale = getMonitorScale(monitor.index);
+    const tx = pixelOffset(x - actor.translation_x - monitor.x, scale);
+    const ty = pixelOffset(y - actor.translation_y - monitor.y, scale);
+    if (Math.abs(actor.translation_x - tx) > 1e-4)
+        actor.translation_x = tx;
+    if (Math.abs(actor.translation_y - ty) > 1e-4)
+        actor.translation_y = ty;
+}
+
+// Realigns `actor` whenever `anchor` (an ancestor that moves) is reallocated.
+export function watchPixelGrid(actor, anchor = actor) {
+    let laterId = 0;
+    anchor.connect('notify::allocation', () => {
+        if (laterId)
+            return;
+        laterId = scheduleBeforeRedraw(() => {
+            laterId = 0;
+            alignToPixelGrid(actor);
+            return false;
+        });
+    });
+    anchor.connect('destroy', () => {
+        if (laterId)
+            cancelBeforeRedraw(laterId);
+        laterId = 0;
+    });
 }
 
 export function getTaskWindows(app, settings, monitorIndex = null) {

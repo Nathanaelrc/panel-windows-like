@@ -19,7 +19,8 @@ import {
     withAlpha,
 } from './appearance.js';
 import {
-    boxLayoutProps, closeContextMenu, getScaleFactor, isContextMenuKey, openContextMenu, setScrollChild,
+    boxLayoutProps, closeContextMenu, getMonitorScale, getScaleFactor, isContextMenuKey, openContextMenu,
+    setScrollChild,
 } from './compat.js';
 import {parseQuickAction} from './quickActions.js';
 import {normalizeSearchText, scanFiles} from './fileSearch.js';
@@ -224,7 +225,10 @@ export class ApplicationsMenuManager {
         Main.layoutManager.uiGroup.add_child(this._overlay);
         Main.layoutManager.uiGroup.add_child(this._actor);
         this._monitorSignal = Main.layoutManager.connect(
-            'monitors-changed', () => this._position());
+            'monitors-changed', () => {
+                this.updateTheme();
+                this._position();
+            });
         this._position();
         this.updateLayout();
         this._refreshApplications();
@@ -316,7 +320,7 @@ export class ApplicationsMenuManager {
             return;
         const palette = applyTheme(this._actor, this._settings,
             `border-radius: ${this._settings.get_int('menu-radius')}px; ` +
-            getFontStyle(this._settings, 'menu'));
+            getFontStyle(this._settings, 'menu', getMonitorScale()));
         this._actor.style += ` background-color: ${withAlpha(palette.background, 1)};`;
         const accent = getAccent(this._settings);
         if (this._searchBox) {

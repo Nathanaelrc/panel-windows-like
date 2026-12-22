@@ -729,3 +729,36 @@ msgstr "Vista previa en vivo"
 
 msgid "Click for Overview. Scroll or press Page Up or Page Down to change workspace."
 msgstr "Haz clic para abrir la vista general. Usa la rueda, Re Pág o Av Pág para cambiar de espacio de trabajo."
+
+msgid "“auto” uses your distribution logo. Any icon name from the system theme or a file path also works."
+msgstr "«auto» usa el logo de tu distribución. También sirve cualquier nombre de icono del tema del sistema o la ruta de un archivo."
+
+msgid "Logos installed by your distribution or icon themes. They keep their look when you change the icon theme."
+msgstr "Logos instalados por tu distribución o por temas de iconos. Se mantienen iguales aunque cambies el tema de iconos."
+
+msgid "Automatic"
+msgstr "Automático"
+
+msgid "System menu"
+msgstr "Menú del sistema"
+
+msgid "App grid"
+msgstr "Cuadrícula de aplicaciones"
+
+msgid "Choose a system icon…"
+msgstr "Elegir un icono del sistema…"
+
+msgid "Browse every icon in the current icon theme."
+msgstr "Explora todos los iconos del tema de iconos actual."
+
+msgid "System icons"
+msgstr "Iconos del sistema"
+
+msgid "Search icons, e.g. logo, start, grid"
+msgstr "Buscar iconos, p. ej. logo, start, grid"
+
+msgid "Showing %d of %d icons. Refine the search."
+msgstr "Mostrando %d de %d iconos. Afina la búsqueda."
+
+msgid "%d icons"
+msgstr "%d iconos"

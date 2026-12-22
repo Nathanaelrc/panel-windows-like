@@ -725,3 +725,36 @@ msgstr "Live preview"
 
 msgid "Click for Overview. Scroll or press Page Up or Page Down to change workspace."
 msgstr "Click for Overview. Scroll or press Page Up or Page Down to change workspace."
+
+msgid "“auto” uses your distribution logo. Any icon name from the system theme or a file path also works."
+msgstr "“auto” uses your distribution logo. Any icon name from the system theme or a file path also works."
+
+msgid "Logos installed by your distribution or icon themes. They keep their look when you change the icon theme."
+msgstr "Logos installed by your distribution or icon themes. They keep their look when you change the icon theme."
+
+msgid "Automatic"
+msgstr "Automatic"
+
+msgid "System menu"
+msgstr "System menu"
+
+msgid "App grid"
+msgstr "App grid"
+
+msgid "Choose a system icon…"
+msgstr "Choose a system icon…"
+
+msgid "Browse every icon in the current icon theme."
+msgstr "Browse every icon in the current icon theme."
+
+msgid "System icons"
+msgstr "System icons"
+
+msgid "Search icons, e.g. logo, start, grid"
+msgstr "Search icons, e.g. logo, start, grid"
+
+msgid "Showing %d of %d icons. Refine the search."
+msgstr "Showing %d of %d icons. Refine the search."
+
+msgid "%d icons"
+msgstr "%d icons"

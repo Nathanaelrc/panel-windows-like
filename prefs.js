@@ -4,7 +4,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
-import {getLauncherIcon} from './launcherIcons.js';
+import {
+    AUTO_ICON, DISTRIBUTIONS, getLauncherIcon, isDistributionAvailable,
+} from './launcherIcons.js';
 import {applyStylePreset, STYLE_PRESETS} from './stylePresets.js';
 
 import {
@@ -53,7 +55,7 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
             _('Used for application indicators and the menu when the system accent is disabled or unavailable.')));
         theme.add(this._iconRow(
             settings, 'app-menu-icon', _('Applications menu icon'),
-            _('System theme icon name, for example: view-app-grid-symbolic or start-here')));
+            _('“auto” uses your distribution logo. Any icon name from the system theme or a file path also works.')));
         theme.add(this._iconPresetRow(settings));
         theme.add(this._comboRow(
             settings, 'app-menu-icon-style', _('Icon type'),
@@ -461,7 +463,10 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
     }
 
     _shortcutRow(settings, key, title, subtitle) {
-        const row = new Adw.ActionRow({title, subtitle});
+        const row = new Adw.ActionRow({
+            title,
+            subtitle: GLib.markup_escape_text(subtitle, -1),
+        });
         const entry = new Gtk.Entry({
             text: settings.get_strv(key).join(', '),
             valign: Gtk.Align.CENTER,
@@ -502,44 +507,130 @@ export default class ZorinStylePanelPreferences extends ExtensionPreferences {
     }
 
     _iconPresetRow(settings) {
-        const row = new Adw.ActionRow({
+        const row = new Adw.ExpanderRow({
             title: _('Distribution icons'),
-            subtitle: _('Choose a distribution icon. A generic launcher icon is used if it is unavailable.'),
+            subtitle: _('Logos installed by your distribution or icon themes. They keep their look when you change the icon theme.'),
         });
-        const box = new Gtk.Box({spacing: 8});
+        const flow = new Gtk.FlowBox({
+            selection_mode: Gtk.SelectionMode.NONE,
+            homogeneous: true,
+            max_children_per_line: 6,
+            min_children_per_line: 3,
+            row_spacing: 6,
+            column_spacing: 6,
+            margin_top: 8,
+            margin_bottom: 8,
+            margin_start: 8,
+            margin_end: 8,
+        });
         const presets = [
-            [_('Zorin OS'), 'start-here'],
-            [_('Zorin symbolic'), 'start-here-symbolic'],
-            [_('Debian'), 'distributor-logo-debian'],
-            [_('Ubuntu'), 'distributor-logo-ubuntu'],
+            [_('Automatic'), AUTO_ICON],
+            ...DISTRIBUTIONS
+                .filter(([, , names]) => isDistributionAvailable(names[names.length - 1]))
+                .map(([, label, names]) => [label, names[names.length - 1]]),
+            [_('System menu'), 'start-here'],
+            [_('App grid'), 'view-app-grid-symbolic'],
         ];
         for (const [label, iconName] of presets) {
-            const button = new Gtk.Button({
-                tooltip_text: label,
-                valign: Gtk.Align.CENTER,
-            });
-            button.add_css_class('flat');
-            const content = new Gtk.Box({
-                orientation: Gtk.Orientation.VERTICAL,
-                spacing: 4,
-            });
-            content.append(new Gtk.Image({
-                gicon: getLauncherIcon(iconName, iconName.endsWith('-symbolic')),
-                pixel_size: 32,
-                halign: Gtk.Align.CENTER,
-            }));
-            content.append(new Gtk.Label({label}));
-            button.child = content;
-            button.connect('clicked', () => {
-                settings.set_string('app-menu-icon', iconName.replace(/-symbolic$/, ''));
-                settings.set_string(
-                    'app-menu-icon-style',
-                    iconName.endsWith('-symbolic') ? 'symbolic' : 'system');
-            });
-            box.append(button);
+            const button = this._iconButton(label, iconName, 32);
+            button.connect('clicked', () => this._setMenuIcon(settings, iconName));
+            flow.append(button);
         }
-        row.add_suffix(box);
+        row.add_row(new Gtk.ListBoxRow({child: flow, activatable: false}));
+
+        const browse = new Adw.ActionRow({
+            title: _('Choose a system icon…'),
+            subtitle: _('Browse every icon in the current icon theme.'),
+            activatable: true,
+        });
+        browse.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+        browse.connect('activated', () => this._openIconChooser(settings, browse.get_root()));
+        row.add_row(browse);
         return row;
+    }
+
+    _iconButton(label, iconName, size) {
+        const button = new Gtk.Button({tooltip_text: label, valign: Gtk.Align.CENTER});
+        button.add_css_class('flat');
+        const content = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 4});
+        content.append(new Gtk.Image({
+            gicon: iconName === AUTO_ICON || !iconName.endsWith('-symbolic')
+                ? getLauncherIcon(iconName) : getLauncherIcon(iconName, true),
+            pixel_size: size,
+            halign: Gtk.Align.CENTER,
+        }));
+        content.append(new Gtk.Label({
+            label,
+            ellipsize: Pango.EllipsizeMode.END,
+            max_width_chars: 12,
+        }));
+        button.child = content;
+        return button;
+    }
+
+    _setMenuIcon(settings, iconName) {
+        settings.set_string('app-menu-icon', iconName.replace(/-symbolic$/, ''));
+        settings.set_string('app-menu-icon-style',
+            iconName.endsWith('-symbolic') ? 'symbolic' : 'system');
+    }
+
+    _openIconChooser(settings, parent) {
+        const theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
+        const allNames = theme.get_icon_names().sort();
+        const dialog = new Adw.Window({
+            title: _('System icons'),
+            modal: true,
+            transient_for: parent,
+            default_width: 640,
+            default_height: 560,
+        });
+        const header = new Adw.HeaderBar();
+        const search = new Gtk.SearchEntry({
+            placeholder_text: _('Search icons, e.g. logo, start, grid'),
+            text: 'logo',
+            hexpand: true,
+        });
+        header.title_widget = search;
+        const flow = new Gtk.FlowBox({
+            selection_mode: Gtk.SelectionMode.NONE,
+            homogeneous: true,
+            max_children_per_line: 8,
+            valign: Gtk.Align.START,
+            margin_top: 8,
+            margin_bottom: 8,
+            margin_start: 8,
+            margin_end: 8,
+        });
+        const status = new Gtk.Label({margin_bottom: 8, css_classes: ['dim-label']});
+        const LIMIT = 240;
+        const update = () => {
+            let child;
+            while ((child = flow.get_first_child()))
+                flow.remove(child);
+            const query = search.text.trim().toLowerCase();
+            const matches = allNames.filter(name => name.includes(query));
+            for (const name of matches.slice(0, LIMIT)) {
+                const button = new Gtk.Button({tooltip_text: name});
+                button.add_css_class('flat');
+                button.child = new Gtk.Image({icon_name: name, pixel_size: 32});
+                button.connect('clicked', () => {
+                    this._setMenuIcon(settings, name);
+                    dialog.close();
+                });
+                flow.append(button);
+            }
+            status.label = matches.length > LIMIT
+                ? _('Showing %d of %d icons. Refine the search.').format(LIMIT, matches.length)
+                : _('%d icons').format(matches.length);
+        };
+        search.connect('search-changed', update);
+        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
+        box.append(header);
+        box.append(new Gtk.ScrolledWindow({child: flow, vexpand: true}));
+        box.append(status);
+        dialog.content = box;
+        update();
+        dialog.present();
     }
 
     _comboRow(settings, key, title, values, labels) {

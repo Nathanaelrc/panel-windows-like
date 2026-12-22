@@ -23,6 +23,7 @@ jobs:
         run: |
           gjs -m tests/quickActions.test.js
           gjs -m tests/statusTones.test.js
+          gjs -m tests/pixelGrid.test.js
           bash tests/install.test.sh
       - name: Package
         run: ./scripts/package.sh dist

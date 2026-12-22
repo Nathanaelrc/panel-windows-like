@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+- Keep task, launcher and status icons and panel/menu text on whole physical pixels at fractional scales (125%, 150%, 175%), fixing blurry favourites and jagged small fonts.
+- Colour Bluetooth, network, battery and volume icons by device state in every panel position.
+- Default the applications menu icon to the running distribution's logo (`auto`, from os-release).
+- Offer 25+ distribution logos taken from distribution packages or installed icon themes, so they no longer change or disappear when switching icon themes.
+- Add a system icon chooser to use any icon from the current theme as the menu icon.
+- Show live Quick Settings icons in side panels and hide the Activities overview dash while the panel is enabled.
+
 ## 0.8.2
 
 - Add localized launcher and application context menus for panel editing and pinned icons.

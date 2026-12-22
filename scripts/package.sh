@@ -13,6 +13,7 @@ sources=(
     --extra-source=launcherIcons.js
     --extra-source=panel.js
     --extra-source=panelExtras.js
+    --extra-source=pixelGrid.js
     --extra-source=quickActions.js
     --extra-source=statusArea.js
     --extra-source=statusTones.js

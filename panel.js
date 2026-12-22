@@ -16,7 +16,9 @@ import {
     boxLayoutProps,
     cancelBeforeRedraw,
     closeContextMenu,
+    alignToPixelGrid,
     getBoxVertical,
+    getMonitorScale,
     getScaleFactor,
     isContextMenuKey,
     openContextMenu,
@@ -28,10 +30,12 @@ import {
     setBoxVertical,
     setScrollChild,
     snap,
+    watchPixelGrid,
 } from './compat.js';
 import {ShowDesktopButton} from './panelExtras.js';
 import {ApplicationsMenuManager} from './applicationsMenu.js';
-import {getLauncherIcon} from './launcherIcons.js';
+import {getLauncherIcon, primaryIconName} from './launcherIcons.js';
+import {snapIconSize} from './pixelGrid.js';
 import {
     applyTheme,
     getDesktopSettings,
@@ -135,6 +139,8 @@ export class PanelManager {
             () => {
                 this._updateGeometry();
                 this._syncSecondaryPanels();
+                this._updateAppearance();
+                this._updateLauncherIcon();
             });
         this._connect(this._themeContext, 'notify::scale-factor',
             () => {
@@ -511,6 +517,7 @@ export class PanelManager {
             child: column,
         });
         button._zorinIcon = icon;
+        watchPixelGrid(icon, button);
         button.connect('button-press-event', (_actor, event) => {
             if (event.get_button() !== Clutter.BUTTON_SECONDARY)
                 return Clutter.EVENT_PROPAGATE;
@@ -776,7 +783,13 @@ export class PanelManager {
             translation_y: y,
             duration: 180,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => this._realignIcons(),
         });
+    }
+
+    _realignIcons() {
+        this._taskbar?.realignIcons();
+        alignToPixelGrid(this._launcher?._zorinIcon);
     }
 
     _hiddenOffset() {
@@ -956,6 +969,7 @@ export class PanelManager {
         }
         this._launcher.translation_x = centerLauncher ? offset : 0;
         this._taskViewport.translation_x = offset;
+        this._realignIcons();
     }
 
     _updateAppearance() {
@@ -965,7 +979,7 @@ export class PanelManager {
             this._settings.get_string('panel-position'));
         const padding = vertical ? 2 : this._settings.get_int('panel-horizontal-padding');
         const showDesktop = this._settings.get_boolean('show-desktop-button');
-        const fontStyle = getFontStyle(this._settings, 'panel');
+        const fontStyle = getFontStyle(this._settings, 'panel', getMonitorScale());
         const extraStyle =
             `padding-left: ${padding}px; ` +
             `padding-right: ${showDesktop && !vertical ? 0 : padding}px; ` +
@@ -1004,19 +1018,21 @@ export class PanelManager {
     }
 
     _updateLauncherIcon() {
-        for (const launcher of [this._launcher, ...this._secondaryPanels.map(entry => entry.launcher)]) {
+        const launchers = [
+            [this._launcher, null],
+            ...this._secondaryPanels.map(entry => [entry.launcher, entry.monitor.index]),
+        ];
+        for (const [launcher, monitorIndex] of launchers) {
             const icon = launcher?._zorinIcon;
             if (!icon)
                 continue;
             const configured = this._settings.get_string('app-menu-icon');
-            icon.icon_size = this._settings.get_int('launcher-icon-size');
-            if (configured === 'hadassaos-logo')
-                icon.icon_size = Math.max(
-                    icon.icon_size,
-                    this._settings.get_int('launcher-icon-size') + 4);
+            let size = this._settings.get_int('launcher-icon-size');
+            if (primaryIconName(configured) === 'hadassaos-logo')
+                size += 4;
             if (['left', 'right'].includes(this._settings.get_string('panel-position')))
-                icon.icon_size = Math.min(icon.icon_size,
-                    this._settings.get_int('panel-height') - 12);
+                size = Math.min(size, this._settings.get_int('panel-height') - 12);
+            icon.icon_size = snapIconSize(size, getMonitorScale(monitorIndex));
             icon.gicon = getLauncherIcon(configured,
                 this._settings.get_string('app-menu-icon-style') === 'symbolic');
             icon.y_align = Clutter.ActorAlign.CENTER;

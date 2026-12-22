@@ -72,7 +72,7 @@
       <summary>Custom panel accent color</summary>
     </key>
     <key name="app-menu-icon" type="s">
-      <default>'start-here'</default>
+      <default>'auto'</default>
       <summary>Applications menu icon</summary>
     </key>
     <key name="app-menu-icon-style" type="s">

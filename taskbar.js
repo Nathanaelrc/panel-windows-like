@@ -14,9 +14,11 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {getAccent, getDesktopSettings, withAlpha} from './appearance.js';
 import {
-    boxLayoutProps, closeContextMenu, getScaleFactor, getTaskWindows, isContextMenuKey,
-    openContextMenu, panelSide, setScrollChild,
+    alignToPixelGrid, boxLayoutProps, closeContextMenu, getMonitorScale, getScaleFactor,
+    getTaskWindows, isContextMenuKey, openContextMenu, panelSide, setScrollChild,
+    watchPixelGrid,
 } from './compat.js';
+import {snapIconSize} from './pixelGrid.js';
 import {WindowPreviewManager} from './windowPreview.js';
 
 const QUEUE_DELAY = 60;
@@ -212,6 +214,11 @@ export class TaskbarManager {
 
     hasOpenMenu() {
         return Boolean(this._overflowMenu?.isOpen) || this._menus.some(([menu]) => menu.isOpen);
+    }
+
+    realignIcons() {
+        for (const button of this._buttons)
+            alignToPixelGrid(button._zorinIconTexture);
     }
 
     setAvailableSize(size) {
@@ -432,16 +439,19 @@ export class TaskbarManager {
         const baseStyle = `padding-left: ${padding}px; padding-right: ${padding}px;`;
         button.style = baseStyle;
 
-        const iconSize = vertical
+        const iconSize = snapIconSize(vertical
             ? Math.min(this._settings.get_int('icon-size'),
                 this._settings.get_int('panel-height') - 12)
-            : this._settings.get_int('icon-size');
+            : this._settings.get_int('icon-size'), getMonitorScale(this._monitorIndex));
         const iconWrap = new St.Widget({
             layout_manager: new Clutter.BinLayout(),
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        iconWrap.add_child(app.create_icon_texture(iconSize));
+        const iconTexture = app.create_icon_texture(iconSize);
+        iconWrap.add_child(iconTexture);
+        button._zorinIconTexture = iconTexture;
+        watchPixelGrid(iconTexture, button);
 
         if (this._settings.get_boolean('show-badges')) {
             const badge = new St.Label({
